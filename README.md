@@ -229,8 +229,8 @@ If steps = 0 → guess remains fixed.
 | `rbetag` | Anisotropy scale radius (Mpc) |
 
 Note:
-- Some models use the scaled parameter $(1 - \beta)^(-1/2)$
-- ML/OM-like models use Mpc units for scale radius
+- Some models (C,O,T,gT,gOM) use the scaled parameter $(1 - \beta)^{(-1/2)}$
+- ML/OM models use Mpc units for scale radius
 
 ---
 
