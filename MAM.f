@@ -2697,11 +2697,12 @@ c***********************************************************************
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       character*(*) cols
-      character(len=12) :: anm(0:18),w
+      character(len=12) :: anm(0:22),w
       include 'paramsoptS.i'
       data anm /'skip','r200','logM200','rs','logrs','gamma','A1',
      &   'A2','xmstar','logxmstar','rjaffe','rhogas','rsgas',
-     &   'rhostar','rstar','rhogas2','rsgas2','-logP','logP'/
+     &   'rhostar','rstar','rhogas2','rsgas2','-logP','logP',
+     &   'c200','logc200','c_2','logc_2'/
 
       nlcol=0
       i=1
@@ -2719,12 +2720,12 @@ c***********************************************************************
          w=cols(i:j)
          if (w.eq.'A3') w='gamma'
          kc=-1
-         do k=0,18
+         do k=0,22
             if (w.eq.anm(k)) kc=k
          enddo
          if (kc.lt.0) then
             write(*,*) 'ERROR: unknown name in lensing_columns: ',w
-            write(*,*) 'Valid names: ',(trim(anm(k)),' ',k=0,18)
+            write(*,*) 'Valid names: ',(trim(anm(k)),' ',k=0,22)
             stop 'ERROR: unknown name in lensing_columns'
          endif
          nlcol=nlcol+1
@@ -2742,7 +2743,12 @@ c***********************************************************************
 !! (option `lensing_columns` in the parameter file), with codes:
 !! 0 skip, 1 r200, 2 logM200, 3 rs, 4 logrs, 5 gamma (or A3), 6 A1,
 !! 7 A2, 8 xmstar, 9 logxmstar, 10 rjaffe, 11 rhogas, 12 rsgas,
-!! 13 rhostar, 14 rstar, 15 rhogas2, 16 rsgas2, 17 -logP, 18 logP.
+!! 13 rhostar, 14 rstar, 15 rhogas2, 16 rsgas2, 17 -logP, 18 logP,
+!! 19 c200, 20 logc200, 21 c_2, 22 logc_2.
+!>
+!> The concentrations are converted in rs: \f$ c_{200}=r_{200}/r_s \f$ and
+!! \f$ c_{-2}=r_{200}/r_{-2} \f$, where \f$ r_{-2}=(2-\gamma)\,r_s \f$ for
+!! the gNFW, see rminus2().
 !>
 !> The parameters of the BCG scale radius and of the baryons
 !! (codes 10-16) must be the same in all the file: they are only
@@ -2808,6 +2814,8 @@ c     number of columns: it must be the expected one
       endif
 
       dlp=0.d0
+      cc=0.d0
+      kcc=0
       do k=1,nlcol
          kc=klcol(k)
          select case (kc)
@@ -2854,8 +2862,25 @@ c     number of columns: it must be the expected one
             dlp=x(k)
           case (18)
             dlp=-x(k)
+          case (19,21)
+            cc=x(k)
+            kcc=kc
+          case (20,22)
+            cc=10.d0**x(k)
+            kcc=kc-1
          end select
       enddo
+c     concentration: r200 (and gamma) can be in any of the columns
+      if (kcc.gt.0) then
+         rr=1.d0
+         if (kcc.eq.21) rr=rminus2(1.d0,vlens(5))
+         if (cc.le.0.d0.or.rr.le.1.d-3) then
+            write(*,*) 'ERROR: lensing file, wrong concentration or',
+     &         ' gamma at line ',nl
+            stop 'ERROR: wrong concentration in the lensing file'
+         endif
+         call putlens(2,vlens(1)/(cc*rr))
+      endif
       first=.false.
       return
       end

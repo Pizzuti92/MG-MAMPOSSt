@@ -8,7 +8,7 @@ nrc = 1     ! number of steps for rc fit, scale radius of N(R)
                             !   [if = -1 forces LfM, c_nu=c]
                             !   [if = -2 fit N(R) outside MAMPOSSt]
 
-nrs =  1   ! number of steps for rs fit, scale radius of M(r)
+nrs =  1    ! number of steps for rs fit, scale radius of M(r)
                             !   [if = 0 takes guess value]
                             !   [if = -1 forces MfL, c=c_nu]
                             !   [if = -2 forces LCDM, c=c(M)]
@@ -140,7 +140,7 @@ BCG = 0      !Do you want to consider the BCG?
 
 BCG_Data = 0 !Do you want to consider VDP data from the BCG as external file?
 
-Baryons = 1  !Do you want to include gas/galaxies separately?
+Baryons = 0  !Do you want to include gas/galaxies separately?
 
 ********* Baryons parameters values ***********************************
 
@@ -160,7 +160,7 @@ srhostar = 0.0   !sigma of the rhostar galaxies
 
 srstar = 0.0     !sigma of the scale radius of galaxies (Mpc)
 
-kbeta = 2       ! gas profile: 0 = beta-model with beta=2/3, 1 = beta-model with beta=1,
+kbeta = 0       ! gas profile: 0 = beta-model with beta=2/3, 1 = beta-model with beta=1,
                 ! 2 = double beta-model (Xue & Wu 2000):
                 ! rho^2 = rho0gas^2*(1+(r/rsgas)^2)^(-3*betagas1) + rho0gas2^2*(1+(r/rsgas2)^2)^(-3*betagas2)
 
@@ -168,11 +168,11 @@ kbeta = 2       ! gas profile: 0 = beta-model with beta=2/3, 1 = beta-model with
 
 rho0gas2 = 30.0   !central density of the second component (units of 10^13 M_sun/Mpc^3)
 
-rsgas2 = 0.3     !scale radius of the second component (Mpc)
+rsgas2 = 0.05     !scale radius of the second component (Mpc)
 
-srhoga2 = 1.0     !sigma of rho0gas2
+srhoga2 = 0.0     !sigma of rho0gas2
 
-srsga2 = 0.05      !sigma of rsgas2 (Mpc)
+srsga2 = 0.0      !sigma of rsgas2 (Mpc)
 
 betagas1 = 1.0    !beta of the first component (rho0gas, rsgas), fixed
 
@@ -204,7 +204,7 @@ A2low= -3.0005  !second MG parameter lower bound
 
 A2up= 3.0   !second MG parameter upper bound 
 
-A3low = -0.1 !third MG parameter lower bound 
+A3low = -3.0 !third MG parameter lower bound 
 
 A3up = 1.8   !third MG parameter upper bound
 
@@ -265,10 +265,12 @@ lensing_file = 0 !add lensing chains from file
 
 !Meaning of the columns of the lensing file. If it is not given (default):
 !   r200 rs -logP             (r200 rs gamma -logP for gNFW, mTotal_GC; r200 rs A1 A2 -logP for mNFW_BH)
-!Names: r200 logM200 rs logrs gamma A1 A2 xmstar logxmstar rjaffe rhogas rsgas rhostar rstar
+!Names: r200 logM200 rs logrs c200 logc200 c_2 logc_2 gamma A1 A2 xmstar logxmstar rjaffe rhogas rsgas rhostar rstar
 !       rhogas2 rsgas2 -logP logP skip
-!Example for gNFW + BCG + baryons (uncomment by removing the !):
-!lensing_columns = logM200 logrs gamma xmstar rjaffe rhogas rsgas rhostar rstar
+!c200=r200/rs, c_2=r200/r_{-2} with r_{-2}=(2-gamma)*rs for the gNFW
+!Examples for gNFW + BCG + baryons (uncomment one of them by removing the !):
+!lensing_columns = r200 rs gamma xmstar rjaffe rhogas rsgas rhostar rstar
+!lensing_columns = logM200 logc200 gamma xmstar rjaffe rhogas rsgas rhostar rstar
 
 nLogP = 1 !Explore phi NOT in log (1/0) for general chameleon
 

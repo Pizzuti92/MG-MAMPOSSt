@@ -4,7 +4,7 @@ PROJECT_NAME           = "MG-MAMPOSSt"
 PROJECT_NUMBER         = 2.0
 PROJECT_BRIEF          = "API documentation"
 OUTPUT_DIRECTORY       = docs
-INPUT                  = docs/mainpage.md docs/groups.dox MAM.f pymam.f
+INPUT                  = docs/mainpage.md docs/python.md docs/groups.dox MAM.f pymam.f
 USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
 EXTENSION_MAPPING      = f=FortranFixed
 OPTIMIZE_FOR_FORTRAN   = YES

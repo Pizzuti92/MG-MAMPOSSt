@@ -48,8 +48,9 @@ routines can be copied in the same program, in place of the lines after `include
 
 ## Python
 
-The likelihood can be called from Python with the module `pymamposst.py`, described in the `README.md` file. It uses
-the routines pylike(), pymass() and pyrobust() of `pymam.f`, which set all the variables of the COMMON blocks at each call.
+The likelihood can be called from Python with the module `pymamposst.py`, and the script `run_joint.py` runs the joint
+analysis of more data-sets: see @ref python. The module uses the routines pylike(), pymass() and pyrobust() of `pymam.f`,
+which set all the variables of the COMMON blocks at each call.
 
 ## Main variables
 

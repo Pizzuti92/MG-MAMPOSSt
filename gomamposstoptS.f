@@ -1253,6 +1253,25 @@ c     default columns, if they are not given
          do i=1,nlcol
             if (klcol(i).eq.8.or.klcol(i).eq.9) kxmfile=1
          enddo
+c     rs can be given directly, or by only one concentration
+         nlc=0
+         nlr=0
+         nlg=0
+         do i=1,nlcol
+            if (klcol(i).eq.3.or.klcol(i).eq.4.or.klcol(i).ge.19)
+     &         nlc=nlc+1
+            if (klcol(i).eq.1.or.klcol(i).eq.2) nlr=1
+            if (klcol(i).eq.5) nlg=1
+         enddo
+         if (nlc.gt.1) stop
+     &    'ERROR: lensing_columns: give only one among rs, c200, c_2'
+         do i=1,nlcol
+            if (klcol(i).ge.19.and.nlr.eq.0) stop
+     &       'ERROR: lensing_columns: c200, c_2 require r200 or logM200'
+            if (klcol(i).ge.21.and.nlg.eq.0.and.(kmp.eq.10.or.
+     &       kmp.eq.15.or.kmp.eq.17.or.kmp.eq.18)) stop
+     &       'ERROR: lensing_columns: c_2 requires gamma'
+         enddo
          if (kxmfile.eq.1.and.kbcg.eq.0.and.kmp.ne.13.and.kmp.ne.17)
      &    stop 'ERROR: xmstar in the lensing file requires BCG=1'
       endif

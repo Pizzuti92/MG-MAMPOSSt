@@ -455,16 +455,23 @@ Used when parameter limits are enabled in the run options.
 If `lensing_columns` is not given, the columns are `r200 rs -logP`, `r200 rs gamma -logP` for `gNFW` and `mTotal_GC`, `r200 rs A1 A2 -logP` for `mNFW_BH`. The available names are
 
 ```
-r200 logM200 rs logrs gamma A1 A2 xmstar logxmstar -logP logP skip
+r200 logM200 rs logrs c200 logc200 c_2 logc_2 gamma A1 A2 xmstar logxmstar -logP logP skip
 rjaffe rhogas rsgas rhostar rstar rhogas2 rsgas2
 ```
 
 where the logarithms are in base 10, masses in $M_\odot$, radii in Mpc, and densities in $10^{13} M_\odot/Mpc^3$. For example, for a gNFW with BCG and baryons (`BCG=1`, `Baryons=1`):
 
 ```
-lensing_columns = logM200 logrs gamma xmstar rjaffe rhogas rsgas rhostar rstar
+lensing_columns = r200 rs gamma xmstar rjaffe rhogas rsgas rhostar rstar
 ```
 
+or
+
+```
+lensing_columns = logM200 logc200 gamma xmstar rjaffe rhogas rsgas rhostar rstar
+```
+
+- The scale radius can be given as `rs`, or by the concentration (only one of them): `c200` is $r_{200}/r_s$, `c_2` is $r_{200}/r_{-2}$, where $r_{-2}=(2-\gamma)\,r_s$ for the gNFW. They are equal for $\gamma=1$ only.
 - $M_{200}$ is the one of the profile `M(r)`: BCG and baryons are added to it.
 - The parameters in the second line are considered as **fixed**: they must have the same value in all the file, and they are only compared with those of the kinematics (`rjafg`, `rho0gas`, ...), with a warning if they are different.
 - The limits on r200 and rs are not applied to the points of the file, those on gamma and M/L are.
