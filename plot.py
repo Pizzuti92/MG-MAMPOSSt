@@ -262,6 +262,7 @@ srhoga = pars["srhoga"]
 srsga  = pars["srsga"]
 
 eim = pars["eim"]
+rcut = pars["rcut"]
 
 #gas: beta=2/3 (0), beta=1 (1), double beta-model (2)
 kbeta = pars["kbeta"]
@@ -987,6 +988,11 @@ if (mass_string == "mTotal_GC"):
         z=za, H0=H0, Om=Om, Ol=Ol
     )
 
+# In the Galileon model the fifth force acts on all the components: each of them
+# is plotted as effective mass, so that their sum is the total
+fM200 = 100.0 * H0**2 * (Om * (1.0 + za)**3 + Ol) / 4.302e-9  # M200/r200^3
+boost = md.boost_VS if mass_string == "Galileon_VS" else (lambda *a: 1.0)
+
 # ============================================================
 # 2) DISPATCH: CHAIN PROFILE FUNCTION (computed for each ri)
 # ============================================================
@@ -1012,20 +1018,24 @@ elif mass_string == "mBur_GC":
                                      phicoup[::num], Qcoup[::num], za, H0, Om, Ol)
 elif mass_string == "mEin_GC":
     prof_chain = lambda ri: md.M_Ein_CS(ri, r200[::num], rs[::num], 
-                                        eim, phicoup[::num], Qcoup[::num], za, H0, Om, Ol)
+                                        eim, phicoup[::num], Qcoup[::num], za, H0, Om, Ol,
+                                        expcutoff=True)
 elif mass_string == "mgNFW_GC":
     prof_chain = lambda ri: md.M_gnfw_CS(ri, r200[::num], rs[::num],
-                                         mod3[::num], phicoup[::num], Qcoup[::num], za, H0, Om, Ol)
+                                         mod3[::num], phicoup[::num], Qcoup[::num], za, H0, Om, Ol,
+                                         expcutoff=True)
 elif mass_string == "mIso_GC":
     prof_chain = lambda ri: md.MIso_CS(ri, r200[::num], rs[::num], 
-                                       phicoup[::num], Qcoup[::num], za, H0, Om, Ol)
+                                       phicoup[::num], Qcoup[::num], za, H0, Om, Ol,
+                                       expcutoff=True)
 elif mass_string == "RG":
     prof_chain = lambda ri: md.M_RG(ri, epsilon0[::num], rhocRG[::num], mod3[::num],
                                     xml, xmstar[::num], rjaf[::num],
                                     thin(rhogas), thin(rhostar),
                                     thin(rsgas), thin(rstar), **gas2)
 elif mass_string == "BS":
-    prof_chain = lambda ri: md.M_BS(ri, rs[::num], bexp[::num], gexp[::num], M200[::num], xma[::num])
+    prof_chain = lambda ri: md.M_BS(ri, rs[::num], bexp[::num], gexp[::num],
+                                    fM200 * r200[::num]**3, 1e-3 * xma[::num])
 elif mass_string == "mTotal_GC":
     prof_chain = lambda ri: md.Mtot(
         ri, Qcoup[::num], phicoup[::num]*1e-5, r200[::num], rs[::num],
@@ -1037,8 +1047,16 @@ elif mass_string == "mTotal_GC":
 elif mass_string == "gNFW_CDE":
     prof_chain = lambda ri: md.M_gNFW(ri, r200[::num], rs[::num], 
         mod3[::num], za, H0, Om, Ol) * (1.0 + 3.0 * 10.0**(mod2[::num] - 3.5) * (1.0 + mod1[::num]))
+elif mass_string == "Galileon_VS":
+    prof_chain = lambda ri: md.M_nfw(ri, r200[::num], rs[::num], za, H0, Om, Ol
+        ) * boost(ri, mod1[::num], mod2[::num], mod3[::num])
+elif mass_string == "PIEMD":
+    prof_chain = lambda ri: md.M_PIEMD(ri, r200[::num], rs[::num], rcut, za, H0, Om, Ol)
+elif mass_string == "SoftIS":
+    prof_chain = lambda ri: md.M_SoftIS(ri, r200[::num], rs[::num], za, H0, Om, Ol)
 else:
-    prof_chain = lambda ri: np.zeros_like(r200)
+    raise SystemExit("ERROR: mass profile of the model %s not available in "
+                     "plot.py" % mass_string)
 
 # ============================================================
 # 3) LOOP OVER r: quantiles WITHOUT sorting
@@ -1051,16 +1069,17 @@ for j, ri in enumerate(r):
     Mlow95[j], Mup95[j] = q025, q975
 
     proftot = np.asarray(profile, dtype=float)
+    bst = boost(ri, mod1[::num], mod2[::num], mod3[::num])
     if kbcg == 1:
         # BCG profile with its own parameter uncertainties
-        profbcg = md.jaffe_BCG(ri, xml, xmstar[::num], rjaf[::num])
+        profbcg = md.jaffe_BCG(ri, xml, xmstar[::num], rjaf[::num]) * bst
         Qbcg[j] = qstats(profbcg, wth)
         proftot = proftot + profbcg
 
     if kbary == 1:
         # gas and galaxies, from the chain in the file nameGasGal
-        profgas = md.gas_mass(ri, thin(rhogas), thin(rsgas), **gas2)
-        profgal = md.Mstar_nfw_like(ri, thin(rstar), thin(rhostar))
+        profgas = md.gas_mass(ri, thin(rhogas), thin(rsgas), **gas2) * bst
+        profgal = md.Mstar_nfw_like(ri, thin(rstar), thin(rhostar)) * bst
         Qgas[j] = qstats(profgas, wth)
         Qgal[j] = qstats(profgal, wth)
         if not getdata:
@@ -1101,7 +1120,8 @@ elif mass_string == "mBur_GC":
     Mnfw = M_bur_CS(r, r2min[0], rsmin[0], mod1min[0], mod2min[0], za, H0, Om, Ol)
     rm2 = 1.521 * rs
 elif mass_string == "mEin_GC":
-    Mnfw = md.M_Ein_CS(r, r2min[0], rsmin[0], eim, mod1min[0], mod2min[0], za, H0, Om, Ol)
+    Mnfw = md.M_Ein_CS(r, r2min[0], rsmin[0], eim, mod1min[0], mod2min[0], za, H0, Om, Ol,
+                       expcutoff=True)
     rm2 = rs
 elif mass_string == "RG":
     
@@ -1112,13 +1132,16 @@ elif mass_string == "RG":
     
     rm2 = rs
 elif mass_string == "BS":
-    Mnfw = md.M_BS(r, rsmin[0], mod1min[0], mod2min[0], mod3min[0], np.amin(M200))
+    Mnfw = md.M_BS(r, rsmin[0], mod1min[0], mod2min[0],
+                   fM200 * r2min[0]**3, 1e-3 * mod3min[0])
     rm2 = rs
 elif mass_string == "mgNFW_GC":
-    Mnfw = md.M_gnfw_CS(r, r2min[0], rsmin[0], mod3min[0], mod1min[0], mod2min[0], za, H0, Om, Ol)
+    Mnfw = md.M_gnfw_CS(r, r2min[0], rsmin[0], mod3min[0], mod1min[0], mod2min[0], za, H0, Om, Ol,
+                        expcutoff=True)
     rm2 = (2.0 - mod3) * rs
 elif mass_string == "mIso_GC":
-    Mnfw = md.MIso_CS(r, r2min[0], rsmin[0], mod1min[0], mod2min[0], za, H0, Om, Ol)
+    Mnfw = md.MIso_CS(r, r2min[0], rsmin[0], mod1min[0], mod2min[0], za, H0, Om, Ol,
+                      expcutoff=True)
     rm2 = np.sqrt(2.0) * rs
 elif mass_string == "mTotal_GC":
     rm2 = (2.0 - mod3) * rs
@@ -1145,10 +1168,18 @@ elif mass_string == "gNFW_CDE":
     fac = 3.0 * 10.0**(mod2min[0] - 3.5) * (1.0 + mod1min[0])
     Mnfw = base * (1.0 + fac)
     MDE  = base * fac
-else:
-    plot = False
-    Mnfw = np.zeros_like(r)
-    rm2 = rs  # fallback
+elif mass_string == "Galileon_VS":
+    Mnfw = md.M_nfw(r, r2min[0], rsmin[0], za, H0, Om, Ol
+        ) * boost(r, mod1min[0], mod2min[0], mod3min[0])
+    rm2 = rs
+elif mass_string == "PIEMD":
+    Mnfw = md.M_PIEMD(r, r2min[0], rsmin[0], rcut, za, H0, Om, Ol)
+    rm2 = rs
+elif mass_string == "SoftIS":
+    Mnfw = md.M_SoftIS(r, r2min[0], rsmin[0], za, H0, Om, Ol)
+    rm2 = rs
+
+bst_best = boost(r, mod1min[0], mod2min[0], mod3min[0])
 
 # ============================================================
 def load_baryon_data(namegas = namegas, namegal = namegal):
@@ -1219,14 +1250,14 @@ if plot:
     total_best = np.array(Mnfw, dtype=float)
 
     if kbcg == 1:
-        bcg_best = md.jaffe_BCG(r, xml, xmstarmin[0], rjafmin[0])
+        bcg_best = md.jaffe_BCG(r, xml, xmstarmin[0], rjafmin[0]) * bst_best
         total_best = total_best + bcg_best
         if mass_string != "RG" and kbdt == 0:
             component(Qbcg, bcg_best, "BCG", "tab:red", ls="--")
 
     if kbary == 1:
-        gas_best = md.gas_mass(r, rhogas_b, rsgas_b, **gas2best)
-        gal_best = md.Mstar_nfw_like(r, rstar_b, rhostar_b)
+        gas_best = md.gas_mass(r, rhogas_b, rsgas_b, **gas2best) * bst_best
+        gal_best = md.Mstar_nfw_like(r, rstar_b, rhostar_b) * bst_best
         if getdata:   # external files instead of the parametric profiles
             (rgal_d, Mgal_d), (rgas_d, Mgas_d), (rgas_u, Mgas_u), \
                 (rgas_l, Mgas_l) = load_baryon_data()
@@ -1237,6 +1268,7 @@ if plot:
             interp = lambda x, y: ipt.interp1d(x, y, kind="cubic",
                 bounds_error=False, fill_value="extrapolate")(r)
             xmbar = interp(rgal_d, Mgal_d) + interp(rgas_d, Mgas_d)
+            xmbar = xmbar * bst_best
             total_best = total_best + xmbar
             Qtot = Qtot + xmbar[:, None]
         else:

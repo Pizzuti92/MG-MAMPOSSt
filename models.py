@@ -70,6 +70,7 @@ def read_params_block(path: str, mod1=None, mod2=None, r200=None) -> dict[str, A
         "betagas2": Spec(ffloat, 1.0),
 
         "eim":     Spec(ffloat, 1.0),
+        "rcut":    Spec(ffloat, 1.0),
 
         "M(r)":    Spec(str,    "NFW"),
         "Beta(r)": Spec(str,    "None"),
@@ -751,6 +752,31 @@ def M_nfw(r,r200,rs,z,H0,Om,Ol):
 M_nfw=np.vectorize(M_nfw)
 
 
+def M_PIEMD(r,r200,rs,rcut,z,H0,Om,Ol):
+    """PIEMD mass profile, truncated at rcut"""
+    G=4.302e-9
+    M200=100*H0**2*(Om*(1+z)**3+Ol)/G*r200**3
+    f=lambda x: rcut*np.arctan(x/rcut)-rs*np.arctan(x/rs)
+    return M200*f(r)/f(r200)
+
+
+def M_SoftIS(r,r200,rs,z,H0,Om,Ol):
+    """softened isothermal sphere"""
+    G=4.302e-9
+    M200=100*H0**2*(Om*(1+z)**3+Ol)/G*r200**3
+    f=lambda x: x-rs*np.arctan(x/rs)
+    return M200*f(r)/f(r200)
+
+
+def boost_VS(r,A1,A2,A3):
+    """
+    Ratio between effective and true mass in Galileon gravity with Vainshtein 
+    screening: 1+alpha/(1+(rV/r)^p), A1, A2, A3 = log10 of alpha, rV [Mpc], p
+    """
+    with np.errstate(over='ignore'):
+        return 1.0+10.0**A1/(1.0+(10.0**A2/r)**(10.0**A3))
+
+
 def M_Bur(r,r200,rs,z,H0,Om,Ol):
     G=4.302e-9
     #z=za
@@ -983,7 +1009,7 @@ def dphigNFW(x,rs,rhos,gam=1.0,Q=0.5,phinf=1e-4,expcutoff=False):
         Ccg = - Facda  * (Clog)
         out=Ccg + Facda  * ( Clog + x**(3- gam)/ (3-gam)*h2x)
         
-    return out*Q*rs*clight**2/G #*dminf
+    return out*Q*rs*clight**2/G*dminf
 
 
 dphigNFW=np.vectorize(dphigNFW,otypes=[float],excluded=[1,2,3,4,5])
@@ -1394,7 +1420,7 @@ def dphiso(x,rhos,rs,Q,phinf,expcutoff=False):
          
     else:
         outpdd=  0.0
-    return outpdd*Q*clight**2/G
+    return outpdd*Q*clight**2/G*dminf
 dphiso = np.vectorize(dphiso)
 
 
