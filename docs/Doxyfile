@@ -1,0 +1,36 @@
+# Doxygen configuration for the API documentation of MG-MAMPOSSt.
+# Run it from the main folder with: bash docs/build.sh
+PROJECT_NAME           = "MG-MAMPOSSt"
+PROJECT_NUMBER         = 2.0
+PROJECT_BRIEF          = "API documentation"
+OUTPUT_DIRECTORY       = docs
+INPUT                  = docs/mainpage.md docs/groups.dox MAM.f pymam.f
+USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
+EXTENSION_MAPPING      = f=FortranFixed
+OPTIMIZE_FOR_FORTRAN   = YES
+EXTRACT_ALL            = NO
+HIDE_UNDOC_MEMBERS     = NO
+SORT_MEMBER_DOCS       = YES
+SORT_BRIEF_DOCS        = YES
+SHOW_FILES             = NO
+SHOW_NAMESPACES        = NO
+VERBATIM_HEADERS       = NO
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_NO_PARAMDOC       = YES
+HAVE_DOT               = NO
+# HTML
+GENERATE_HTML          = YES
+HTML_EXTRA_STYLESHEET  = docs/style.css
+HTML_COLORSTYLE        = LIGHT
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+FULL_SIDEBAR           = NO
+USE_MATHJAX            = YES
+HTML_DYNAMIC_SECTIONS  = NO
+# LaTeX
+GENERATE_LATEX         = YES
+LATEX_BATCHMODE        = YES
+LATEX_EXTRA_STYLESHEET = docs/mamposst.sty
+PAPER_TYPE             = a4
+EXTRA_PACKAGES         = amsmath

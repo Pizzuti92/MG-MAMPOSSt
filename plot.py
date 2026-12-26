@@ -43,8 +43,27 @@ kbdt = 0
 dnamefold = 'MassProfiles'
 
 
-#Input mg-mamposst file
+#Input mg-mamposst file: it contains the names of all the other files
 titfile = 'gomamposst_x.inp'
+
+#Lines of the input file, in the order in which the Fortran code reads them
+INP_LINES = {"data": 1, "parameters": 2, "posterior": 7, "gas and galaxies": 12}
+
+def read_inp(name, path):
+    """
+    Name of a file from the corresponding line of the input file. As in the
+    Fortran code, the lines are identified by their position.
+    """
+    n = INP_LINES[name]
+    try:
+        with open(path) as finp:
+            lines = [l.strip() for l in finp]
+    except OSError:
+        raise SystemExit("ERROR: input file %s not found" % path)
+    if len(lines) < n or lines[n-1] == "":
+        raise SystemExit("ERROR: line %d of %s, with the name of the file of "
+                         "%s, is missing" % (n, path, name))
+    return lines[n-1]
 
 #Default options file
 optFile = 'Options.txt'
@@ -80,9 +99,6 @@ namegal = "data/massgal.dat"
 namegas = "data/massgas.dat"
 
 
-#Default name for the gas-galaxies chain file
-nameGasGal = np.loadtxt(titfile,dtype=str)[11]  #"GasGal_mass.txt"
-
 #Plot fonts (Customize here, no input arguments)
 fontlabel=22
 font=24
@@ -94,8 +110,10 @@ G = 4.302e-9
 parser = argparse.ArgumentParser(description=description)
 
 # main arguments
-parser.add_argument("-i", "--Input", help = "[string] Input posterior file")
-parser.add_argument("-pf", "--paramfile", help = "[string] Input parameter file") 
+parser.add_argument("-f", "--inpfile", help = "[string] Input file of the MG-MAMPOSSt run, with the names of all the files. Default is gomamposst_x.inp")
+parser.add_argument("-i", "--Input", help = "[string] Input posterior file. Default: line 7 of the input file of the run")
+parser.add_argument("-gf", "--gasfile", help = "[string] Chain of gas and galaxies. Default: line 12 of the input file of the run")
+parser.add_argument("-pf", "--paramfile", help = "[string] Input parameter file. Default: line 2 of the input file of the run") 
 parser.add_argument("-op", "--options", help = "[string] Input Options file")
 
  # Adding optional arguments
@@ -109,9 +127,12 @@ parser.add_argument("-c","--color", help = "[string] color of the marginalized d
 args = parser.parse_args()
 
 #Beginning of the script
+if (args.inpfile != None):
+    titfile = args.inpfile
+
 if (args.Input == None):
     
-    name_like = np.loadtxt(titfile,dtype=str)[6]
+    name_like = read_inp("posterior", titfile)
 else:
     name_like = args.Input
     
@@ -120,11 +141,11 @@ if (args.options != None):
     optFile = args.options
     
 if (args.paramfile == None):
-    read_input = np.loadtxt(titfile,dtype=str)[1]
+    read_input = read_inp("parameters", titfile)
 else:
     read_input = args.paramfile
     
-if (args.getbaryon != None and args.getbaryon.lower() == "True"):
+if (args.getbaryon != None and args.getbaryon.lower() == "true"):
     getdata = True
 
 if (args.massfolder != None):
@@ -157,8 +178,15 @@ print("marginalization uses the getdist python package")
 print(" ")
 #Load the posterior and parameters chains
 
-data = np.loadtxt(open(name_like).readlines()[:-4], 
-                skiprows=5,dtype=float)
+with open(name_like) as fchain:
+    lines_like = fchain.readlines()
+
+data = np.loadtxt(lines_like[:-4], skiprows=5, dtype=float, ndmin=2)
+
+#Each line is a point of the chain, repeated "multiplicity" times.
+#In the files written by the older versions there is no multiplicity 
+#(each line has the same weight).
+has_mult = "multiplicity" in "".join(lines_like[:5])
 
 
 #Create array containing the free parameters
@@ -235,6 +263,16 @@ srsga  = pars["srsga"]
 
 eim = pars["eim"]
 
+#gas: beta=2/3 (0), beta=1 (1), double beta-model (2)
+kbeta = pars["kbeta"]
+if pars["M(r)"] == "mTotal_GC" and kbeta == 0:
+    kbeta = 1   # as in the Fortran code
+rhogas2 = pars["rho0gas2"]
+rsgas2  = pars["rsgas2"]
+#second component and slopes for the best fit
+gas2best = dict(kalpha=kbeta, rhog2=rhogas2, rg2=rsgas2,
+                b1=pars["betagas1"], b2=pars["betagas2"])
+
 mass_string = pars["M(r)"]
 anis_string = pars["Beta(r)"]
 freebeta    = pars["FreeBeta"]
@@ -247,14 +285,45 @@ mod2up  = pars["A2up"]
 
 rupin = pars["Rup"]
 
-#If available
+#Same choices of the Fortran code: no baryons in the models which do not
+#support the BCG, always baryons in the multi-component model
+if mass_string in ('mNFW_GC', 'mBur_GC', 'mEin_GC', 'mIso_GC', 'mgNFW_GC',
+                   'mNFW_BH'):
+    kbary = 0
+if mass_string == 'mTotal_GC':
+    kbary = 1
+
+def compact(a):
+    """a parameter which is constant along the chain becomes a number"""
+    return a[0] if np.ptp(a) == 0 else a
+
+#Chain of the parameters of gas and galaxies: one line for each point of the
+#posterior. Columns: rhogas rsgas rhostar rstar (rhogas2 rsgas2 for kbeta=2)
 if (kbary == 1):
-    rhogg, rsgg, rhostarg, rstarg = np.loadtxt(nameGasGal, unpack = True,
-                                               skiprows = 1)
+    if (args.gasfile == None):
+        nameGasGal = read_inp("gas and galaxies", titfile)
+    else:
+        nameGasGal = args.gasfile
+    if not os.path.isfile(nameGasGal):
+        raise SystemExit("ERROR: file of gas and galaxies %s not found"
+                         % nameGasGal)
+    print("Gas and galaxies read from", nameGasGal)
+    gasgal = np.loadtxt(nameGasGal, unpack = True, skiprows = 1, ndmin = 2)
+    if kbeta == 2 and len(gasgal) != 6:
+        raise SystemExit("ERROR: kbeta=2, but %s has not the columns of the "
+                         "second component of the gas. Was it written by a "
+                         "run with a different kbeta?" % nameGasGal)
+    if gasgal.shape[1] < len(r200):
+        raise SystemExit("ERROR: %s has less points than the posterior: they "
+                         "are not from the same run" % nameGasGal)
     #Consistency check for the lenghts
-    lenArray = min(len(rhogg),len(r200))
-    rhogas, rsgas, rhostar, rstar = rhogg[:lenArray]*1e13, rsgg[:lenArray], \
-    rhostarg[:lenArray]*1e13, rstarg[:lenArray]
+    lenArray = min(gasgal.shape[1],len(r200))
+    rhogas  = gasgal[0][:lenArray]*1e13
+    rsgas   = gasgal[1][:lenArray]
+    rhostar = gasgal[2][:lenArray]*1e13
+    rstar   = gasgal[3][:lenArray]
+    if kbeta == 2:
+        rhogas2, rsgas2 = gasgal[4][:lenArray]*1e13, gasgal[5][:lenArray]
     
     
     r200=r200[:lenArray]  #the virial radius
@@ -310,6 +379,33 @@ if (kbcg==1 or mass_string=='RG'):
     xmstarmin = xmstar[np.where(like==0)]
 
 
+# Weights of the points ========================================================
+# Columns: ..., -log(P), multiplicity, (-log(Plens))
+col_like = 11 if (kbcg==1 or mass_string=='RG') else 9
+if has_mult:
+    weights = data[:,col_like+1].copy()
+else:
+    weights = np.ones(len(data))
+
+#If AcceptAll = 1 the chain samples only the prior (and the lensing file): 
+#each point has to be weighted by the likelihood of the kinematics
+if pars["AcceptAll"] == 1 and data.shape[1] in (12, 14):
+    weights = weights * np.exp(-(data[:,col_like] - np.amin(data[:,col_like])))
+    print("AcceptAll = 1: points weighted by the likelihood")
+
+print("Number of points in the file: %d, total weight: %.6g, effective: %d" % (
+    len(weights), weights.sum(), int(weights.sum()**2/np.sum(weights**2))))
+
+#If the lensing is included, its -log(P) is in an additional last column: 
+#the best fit is the minimum of the sum
+if data.shape[1] in (12, 14):
+    like = like + likemin + data[:,-1]
+    likemin = np.amin(like)
+    like = like - likemin
+    if (kbcg==1 or mass_string=='RG'):
+        rjafmin = rjaf[np.where(like==0)]
+        xmstarmin = xmstar[np.where(like==0)]
+
 #Store the optimized values
 r2min = r200[np.where(like==0)]
 rsmin = rs[np.where(like==0)]
@@ -318,6 +414,18 @@ beta2min = beta2[np.where(like==0)]
 mod1min = mod1[np.where(like==0)]
 mod2min = mod2[np.where(like==0)]
 mod3min = mod3[np.where(like==0)]
+
+#Gas and galaxies at the best fit, and compact form of the constant ones
+ibest = np.where(like==0)[0][0]
+at_best = lambda a: a[ibest] if np.ndim(a) > 0 else a
+rhogas_b, rsgas_b, rhostar_b, rstar_b = map(at_best,
+                                            (rhogas, rsgas, rhostar, rstar))
+gas2best.update(rhog2=at_best(rhogas2), rg2=at_best(rsgas2))
+if kbary == 1:
+    rhogas, rsgas, rhostar, rstar = map(compact,
+                                        (rhogas, rsgas, rhostar, rstar))
+    if kbeta == 2:
+        rhogas2, rsgas2 = compact(rhogas2), compact(rsgas2)
 
 #==============================================================================
 #find which are the free parameters
@@ -329,20 +437,28 @@ if mass_string == 'gNFW_CDE':
     mod2low = mod2low - 3.5
     mod2up  = mod2up - 3.5
 
-if(kbcg==0 and mass_string!='RG'):
-    #in this case only 9 free parameters
-    freep=np.zeros(9)
-    for i in range(0,9):
-        if(np.any(data[:,i]!=data[0,i])):
-            freep[i]=1
-else:
-    #up to 11 free parameters
-    freep=np.zeros(11)
-    for i in range(0,11):
-        if(np.any(data[:,i]!=data[0,i])):
-            freep[i]=1
-        
-            
+#Parameters which change along the chain but are NOT free: they are given by 
+#other parameters and must not be counted twice in the marginalization
+derived = set()
+if pars["nrs"] in (-1, -2):     #rs = rc or rs from c(M)
+    derived.add(2)
+    if pars["nrs"] == -2 and np.allclose(data[:,1], 2*data[:,2], rtol=1e-3):
+        derived.add(1)          #rc = 2 rs 
+if pars["nrc"] in (-1, -2):     #rc = rs, or rc fixed externally
+    derived.add(1)
+if pars["nbeta"] == -1:         #r_beta = rs in the ML model
+    derived.add(3)
+#rbeta is free only in these models and if required, otherwise is r_{-2} 
+if freebeta <= 0 or anis_string not in ("gT", "gOM", "BP"):
+    derived.add(8)
+
+#9 parameters (11 with the BCG)
+npar = 11 if (kbcg==1 or mass_string=='RG') else 9
+freep = np.zeros(npar)
+for i in range(npar):
+    if i not in derived and np.any(data[:,i]!=data[0,i]):
+        freep[i] = 1
+
 il,=np.where(freep==1)
 total = len(il)
 
@@ -368,7 +484,8 @@ if np.any(il == 0) and plotm200 and mass_string != "RG":
     # --- GetDist / MCSamples: array (N,1) ---
     names  = ["M200"]
     labels = [r"M_{200}"]
-    samples = MCSamples(samples=M200[:, None], names=names, labels=labels)
+    samples = MCSamples(samples=M200[:, None], weights=weights,
+                        names=names, labels=labels)
 
     # calcola stats UNA volta sola
     stats  = samples.getMargeStats().parWithName("M200")
@@ -396,7 +513,7 @@ if np.any(il == 0) and plotm200 and mass_string != "RG":
     print (" ")
     # --- histogram + smoothing ---
     nbins = 80
-    counts, edges = np.histogram(M200, bins=nbins)  # range auto: min/max
+    counts, edges = np.histogram(M200, bins=nbins, weights=weights)  # range auto: min/max
     centers = 0.5 * (edges[:-1] + edges[1:])
 
     hsmooth = gaussian_filter(counts.astype(float), sigma=1.0)
@@ -445,35 +562,31 @@ if (mass_string=='mTotal_GC' or mass_string == 'gNFW_CDE' or mass_string == 'gNF
 labelb = r"r_{\beta}\,\, [Mpc]"
 Plabelb = r"P(r_{\beta})"
     
-#Collect the anisotropy model from data file
-nani = data[0,9]
-if (kbcg == 1):
-    nani = data[0,11]
-
-if(nani!=1): 
-    labelb="\mathcal{A}_\infty"
-    Plabelb="P(\mathcal{A}_\infty)"
+#In ML, OM and WJ the parameter is a radius, in the others is A_infinity
+if anis_string not in ('ML', 'OM', 'WJ'): 
+    labelb=r"\mathcal{A}_\infty"
+    Plabelb=r"P(\mathcal{A}_\infty)"
  
 
-labelrj="r_{jaffe} \,\,[Mpc]"
+labelrj=r"r_{jaffe} \,\,[Mpc]"
 Plabelrj=  "P(r_{jaffe})"
 
 labelms= "X_L"#"M_{*,BCG}/L"
 Plabelms= "P(X_L)" #"P(M_{*,BCG}/L)"
   
-labelb2="\mathcal{A}_0"
-Plabelb2="P(\mathcal{A}_0)"
+labelb2=r"\mathcal{A}_0"
+Plabelb2=r"P(\mathcal{A}_0)"
 
 
 labelRb = r"r_{\beta}\,\, [Mpc]"
 PlabelRb = r"P(r_{\beta})"
 
 # ===================== modified gravity. Default: Chameleon ==================
-labelm1="\phi_2"
+labelm1=r"\phi_2"
 Plabelm1=r"$P(\phi_2)$"
 
 
-labelm2="\mathcal{Q}_2"
+labelm2=r"\mathcal{Q}_2"
 Plabelm2=r"$P(\mathcal{Q}_2)$"
 
 #In the sub-case of f(R), plot directly the logarithm of the field
@@ -492,8 +605,8 @@ if (mass_string == 'gNFW_CDE'):
 if (mass_string=='mNFW_BH'):
     labelm1="Y_1"
     labelm2="Y_2"
-    Plabelm1="r$P(Y_1)$"
-    Plabelm2="r$P(Y_2)$"
+    Plabelm1=r"$P(Y_1)$"
+    Plabelm2=r"$P(Y_2)$"
 
 # ===================== NO MORE USED ==========================================
 #Please, note that the linear horndeski case is deprecated    
@@ -512,7 +625,7 @@ elif (mass_string=='mNFW_LH'):
 
 # REFRACTED GRAVITY
 elif (mass_string=='RG'):
-	labelm1="\epsilon_0"
+	labelm1=r"\epsilon_0"
 	labelm2=r"\log_{10}\rho_c"
 	Plabelm2 = r"P[log$_{10}(\rho_c)$]"
 	Plabelm1 = r"$P(\epsilon_0)$"
@@ -637,7 +750,7 @@ if total == 1:
     plt.plot(plotf[:,0],plotf[:,1], lw=3,c='black')
     plt.show()
     
-    samples = MCSamples(samples=first,names = names, labels = labels)
+    samples = MCSamples(samples=first, weights=weights, names = names, labels = labels)
     samps=first
    
 cols = np.asarray(il, dtype=int)
@@ -653,7 +766,7 @@ samps = data[:, cols[:ndim]]
 
 # =============================================================================
 # Get the getdist MCSamples objects for the samples, specifying same parameter
-# names and labels; if not specified weights are assumed to all be unity
+# names and labels. The weights are the multiplicities of the points
 names = np.array(["x%s"%i for i in range(ndim)])
 labels =  label[il]
 if(np.any(il==4) and mass_string!='gNFW'):
@@ -662,18 +775,18 @@ if(np.any(il==4) and mass_string!='gNFW'):
     if(np.any(il==5)): 
         ai2,=np.where(il==5)
         names[ai2]='m2'
-        samples = MCSamples(samples=samps,names = names, labels = labels, 
+        samples = MCSamples(samples=samps, weights=weights, names = names, labels = labels, 
          ranges={'m1':[mod1low,mod1up], 'm2':[mod2low,mod2up]})       
     else:
-        samples = MCSamples(samples=samps,names = names, labels = labels, 
+        samples = MCSamples(samples=samps, weights=weights, names = names, labels = labels, 
         ranges={'m1':[mod1low,mod1up]})
 elif(np.any(il==5) and mass_string!='gNFW'):
     ai,=np.where(il==5)
     names[ai]='m2'
-    samples = MCSamples(samples=samps,names = names, labels = labels,
+    samples = MCSamples(samples=samps, weights=weights, names = names, labels = labels,
                         ranges={'m2':[mod2low,mod2up]})
 else:
-    samples = MCSamples(samples=samps,names = names, labels = labels)
+    samples = MCSamples(samples=samps, weights=weights, names = names, labels = labels)
 
 g = plots.get_subplot_plotter(width_inch=10.5)
 print(samples)
@@ -818,9 +931,12 @@ M_bur_CS=np.vectorize(M_bur_CS,otypes=[float])#,excluded=[1,2,3,4,5,6,7,8,9])
 
 # ---------- helper: quantiles in one shot ----------
 _QS = np.array([0.16, 0.50, 0.84, 0.025, 0.975])
-def qstats(x):
-    """Return (q16,q50,q84,q025,q975) for 1D array x."""
-    return np.quantile(x, _QS)
+def qstats(x, w):
+    """Return (q16,q50,q84,q025,q975) for 1D array x with weights w."""
+    x = np.broadcast_to(np.asarray(x, dtype=float), w.shape)
+    isort = np.argsort(x)
+    cw = np.cumsum(w[isort])
+    return np.interp(_QS * cw[-1], cw - 0.5 * w[isort], x[isort])
 
 # ---------- r grid ----------
 r = np.logspace(np.log10(0.05), np.log10(facext * rupin), 60)
@@ -838,32 +954,37 @@ Mup    = np.empty(nr)   # 84%
 Mlow95 = np.empty(nr)   # 2.5%
 Mup95  = np.empty(nr)   # 97.5%
 
-# ---------- output arrays (BCG and totals, only if kbcg==1) ----------
-if (kbcg == 1):
-    Mlowbcg   = np.empty(nr)
-    Mupbcg    = np.empty(nr)
-    Mlowbcg95 = np.empty(nr)
-    Mupbcg95  = np.empty(nr)
-
-    # total = DM + BCG (only when mass_string != mTotal_GC)
-    Mlowtot   = np.empty(nr)
-    Muptot    = np.empty(nr)
-    Mlowtot95 = np.empty(nr)
-    Muptot95  = np.empty(nr)
+# ---------- output arrays: columns are the quantiles 16, 50, 84, 2.5, 97.5 %
+#the total is the sum of the main profile (dark matter) + BCG + gas + galaxies.
+#In RG and mTotal_GC the main profile is already the total
+is_total = mass_string in ("RG", "mTotal_GC")
+show_total = (kbcg == 1 or kbary == 1) and not is_total
+Qbcg = np.empty((nr, 5))
+Qgas = np.empty((nr, 5))
+Qgal = np.empty((nr, 5))
+Qtot = np.empty((nr, 5))
 
 # ============================================================
 # 1) PRECOMPUTE SPECIAL STUFF (mTotal_GC only)
 # ============================================================
 num = max(1,int(len(r200)/numfac))
+wth = weights[::num]  # weights of the thinned chain
+
+def thin(a):
+    """thin the parameters stored for each point of the chain"""
+    return a[::num] if np.ndim(a) > 0 else a
+
+gas2 = dict(gas2best, rhog2=thin(rhogas2), rg2=thin(rsgas2))
 if (mass_string == "mTotal_GC"):
     
     rhob_chain = xml * xmstar / (4.0 * np.pi * rjaf**3)  # array, same length as chain
 
     xsc_chain = md.ScreenTot(
         Qcoup[::num], phicoup[::num] * 1e-5, r200[::num], rs[::num],
-        rhostar, rstar, rhogas, rsgas,
+        thin(rhostar), thin(rstar), thin(rhogas), thin(rsgas),
         rhob_chain[::num], mod3[::num], rjaf[::num],
-        z=za, H0=70, Om=0.3, Ol=0.7
+        **gas2,
+        z=za, H0=H0, Om=Om, Ol=Ol
     )
 
 # ============================================================
@@ -894,35 +1015,28 @@ elif mass_string == "mEin_GC":
                                         eim, phicoup[::num], Qcoup[::num], za, H0, Om, Ol)
 elif mass_string == "mgNFW_GC":
     prof_chain = lambda ri: md.M_gnfw_CS(ri, r200[::num], rs[::num],
-                                         eim, phicoup[::num], Qcoup[::num], za, H0, Om, Ol)
+                                         mod3[::num], phicoup[::num], Qcoup[::num], za, H0, Om, Ol)
 elif mass_string == "mIso_GC":
     prof_chain = lambda ri: md.MIso_CS(ri, r200[::num], rs[::num], 
                                        phicoup[::num], Qcoup[::num], za, H0, Om, Ol)
 elif mass_string == "RG":
-    #Check if the gas parameters are arrays
-    isarray = isinstance(rhogas, Iterable) and not isinstance(rhogas, (str, bytes))
-   
-    if isarray:
-        prof_chain = lambda ri: md.M_RG(ri, epsilon0[::num], rhocRG[::num], mod3[::num], 
-                                    xml, xmstar[::num], rjaf[::num], 
-                                   rhogas[::num], rhostar[::num],
-                                    rsgas[::num], rstar[::num])
-    else:
-        prof_chain = lambda ri: md.M_RG(ri, epsilon0[::num], rhocRG[::num], mod3[::num], 
-                                    xml, xmstar[::num], rjaf[::num], rhogas, rhostar,
-                                     rsgas, rstar)
+    prof_chain = lambda ri: md.M_RG(ri, epsilon0[::num], rhocRG[::num], mod3[::num],
+                                    xml, xmstar[::num], rjaf[::num],
+                                    thin(rhogas), thin(rhostar),
+                                    thin(rsgas), thin(rstar), **gas2)
 elif mass_string == "BS":
     prof_chain = lambda ri: md.M_BS(ri, rs[::num], bexp[::num], gexp[::num], M200[::num], xma[::num])
 elif mass_string == "mTotal_GC":
     prof_chain = lambda ri: md.Mtot(
         ri, Qcoup[::num], phicoup[::num]*1e-5, r200[::num], rs[::num],
-        rhostar, rstar, rhogas, rsgas,
+        thin(rhostar), thin(rstar), thin(rhogas), thin(rsgas),
         rhob_chain[::num], mod3[::num], rjaf[::num],
-        xsc=xsc_chain, z=za, H0=70, Om=0.3, Ol=0.7
+        **gas2,
+        xsc=xsc_chain, z=za, H0=H0, Om=Om, Ol=Ol
     )
 elif mass_string == "gNFW_CDE":
     prof_chain = lambda ri: md.M_gNFW(ri, r200[::num], rs[::num], 
-        mod3[::num], za, H0, Om, Ol) * (1.0 + 3.0 * 10.0**(mod2 - 3.5) * (1.0 + mod1))
+        mod3[::num], za, H0, Om, Ol) * (1.0 + 3.0 * 10.0**(mod2[::num] - 3.5) * (1.0 + mod1[::num]))
 else:
     prof_chain = lambda ri: np.zeros_like(r200)
 
@@ -932,24 +1046,28 @@ else:
 for j, ri in enumerate(r):
     profile = prof_chain(ri)
 
-    q16, q50, q84, q025, q975 = qstats(profile)
+    q16, q50, q84, q025, q975 = qstats(profile, wth)
     Mlow[j], Mmedian[j], Mup[j] = q16, q50, q84
     Mlow95[j], Mup95[j] = q025, q975
 
+    proftot = np.asarray(profile, dtype=float)
     if kbcg == 1:
         # BCG profile with its own parameter uncertainties
         profbcg = md.jaffe_BCG(ri, xml, xmstar[::num], rjaf[::num])
+        Qbcg[j] = qstats(profbcg, wth)
+        proftot = proftot + profbcg
 
-        b16, b50, b84, b025, b975 = qstats(profbcg)
-        Mlowbcg[j], Mupbcg[j] = b16, b84
-        Mlowbcg95[j], Mupbcg95[j] = b025, b975
+    if kbary == 1:
+        # gas and galaxies, from the chain in the file nameGasGal
+        profgas = md.gas_mass(ri, thin(rhogas), thin(rsgas), **gas2)
+        profgal = md.Mstar_nfw_like(ri, thin(rstar), thin(rhostar))
+        Qgas[j] = qstats(profgas, wth)
+        Qgal[j] = qstats(profgal, wth)
+        if not getdata:
+            proftot = proftot + profgas + profgal
 
-        # total = DM + BCG (only in the "simple sum" cases)
-        if mass_string != "mTotal_GC":
-            proftot = profbcg + profile
-            t16, t50, t84, t025, t975 = qstats(proftot)
-            Mlowtot[j], Muptot[j] = t16, t84
-            Mlowtot95[j], Muptot95[j] = t025, t975
+    if show_total:
+        Qtot[j] = qstats(proftot, wth)
 
 # ============================================================
 # 4) BEST-FIT (minimum) CURVE Mnfw(r) + rm2 (and MDE for gNFW_CDE)
@@ -975,7 +1093,7 @@ elif mass_string == "gNFW":
     rm2 = (2.0 - mod3) * rs
 elif mass_string == "mNFW_GC":
     Mnfw = md.M_bnfw_CS(r, r2min[0], rsmin[0], mod1min[0], mod2min[0], eim, za, H0, Om, Ol)
-    rm2 = rs / eim
+    rm2 = rs / (eim - 1.0)  # b-NFW: eim=2 NFW, eim=3 Hernquist
 elif mass_string == "Eis":
     Mnfw = md.M_Ein(r, r2min[0], rsmin[0], eim, za, H0, Om, Ol)
     rm2 = rs
@@ -989,30 +1107,35 @@ elif mass_string == "RG":
     
     Mnfw = md.M_RG(
         r, mod1min[0], mod2min[0], mod3min[0], xml, xmstarmin[0], rjafmin[0],
-        pars["rho0gas"], pars["rhostar"], pars["rsgas"], pars["rstar"])  
+        rhogas_b, rhostar_b, rsgas_b, rstar_b,
+        **gas2best)
     
     rm2 = rs
 elif mass_string == "BS":
-    Mnfw = md.M_BS(r, rsmin, mod1min[0], mod2min[0], mod3min[0], np.amin(M200))
+    Mnfw = md.M_BS(r, rsmin[0], mod1min[0], mod2min[0], mod3min[0], np.amin(M200))
     rm2 = rs
 elif mass_string == "mgNFW_GC":
-    Mnfw = md.M_gnfw_CS(r, r2min[0], rsmin[0], eim, mod1min[0], mod2min[0], za, H0, Om, Ol)
+    Mnfw = md.M_gnfw_CS(r, r2min[0], rsmin[0], mod3min[0], mod1min[0], mod2min[0], za, H0, Om, Ol)
     rm2 = (2.0 - mod3) * rs
 elif mass_string == "mIso_GC":
     Mnfw = md.MIso_CS(r, r2min[0], rsmin[0], mod1min[0], mod2min[0], za, H0, Om, Ol)
-    rm2 = rs
+    rm2 = np.sqrt(2.0) * rs
 elif mass_string == "mTotal_GC":
     rm2 = (2.0 - mod3) * rs
 
     rhob_best = xml * xmstarmin[0] / (4.0 * np.pi * rjafmin[0]**3)
     xsc_best = md.ScreenTot(
-        mod1min[0], mod2min[0] * 1e-5, r2min[0], rsmin[0],
-        rhostar, rstar, rhogas, rsgas, rhob_best, mod3min[0], rjafmin[0],
-        z=0.0, H0=70, Om=0.3, Ol=0.7
+        mod2min[0], mod1min[0] * 1e-5, r2min[0], rsmin[0],
+        rhostar_b, rstar_b, rhogas_b, rsgas_b,
+        rhob_best, mod3min[0], rjafmin[0],
+        **gas2best,
+        z=za, H0=H0, Om=Om, Ol=Ol
     )
     Mnfw = md.Mtot(
-        r, mod1min[0], mod2min[0] * 1e-5, r2min[0], rsmin[0],
-        rhostar, rstar, rhogas, rsgas, rhob_best, mod3min[0], rjafmin[0],
+        r, mod2min[0], mod1min[0] * 1e-5, r2min[0], rsmin[0],
+        rhostar_b, rstar_b, rhogas_b, rsgas_b,
+        rhob_best, mod3min[0], rjafmin[0],
+        **gas2best,
         xsc=xsc_best, z=za, H0=H0, Om=Om, Ol=Ol
     )
 elif mass_string == "gNFW_CDE":
@@ -1084,76 +1207,61 @@ if plot:
         ax.axvline(r2min[0], color="black", ls="--")
 
     # ----------------------------
-    # 5) BCG + baryons + total (only if kbcg==1)
+    # 5) BCG, gas, galaxies, total
     # ----------------------------
-    # flags
-    show_bcg_band = (kbcg == 1) and (mass_string != "RG") and (kbdt == 0)
-    can_build_total = (kbcg == 1) and (mass_string not in {"RG", "mTotal_GC"})
+    # each one is the median of the chain (median_string) or the best fit,
+    # with the 95% band
+    def component(Q, best, label, color, ls="-"):
+        curve = Q[:, 1] if median_string else best
+        ax.plot(r, curve, ls=ls, label=label, color=color)
+        ax.fill_between(r, Q[:, 3], Q[:, 4], alpha=0.25, color=color, lw=0)
+
+    total_best = np.array(Mnfw, dtype=float)
 
     if kbcg == 1:
-        # --- BCG best-fit curve ---
         bcg_best = md.jaffe_BCG(r, xml, xmstarmin[0], rjafmin[0])
+        total_best = total_best + bcg_best
+        if mass_string != "RG" and kbdt == 0:
+            component(Qbcg, bcg_best, "BCG", "tab:red", ls="--")
 
-        # --- Gas+galaxies (if you want to overlay) ---
-        # li calcoliamo SOLO se ci serve total, oppure se vuoi comunque plottarli sempre.
-        need_baryons = True
-        Mgal = Mgas = None
+    if kbary == 1:
+        gas_best = md.gas_mass(r, rhogas_b, rsgas_b, **gas2best)
+        gal_best = md.Mstar_nfw_like(r, rstar_b, rhostar_b)
+        if getdata:   # external files instead of the parametric profiles
+            (rgal_d, Mgal_d), (rgas_d, Mgas_d), (rgas_u, Mgas_u), \
+                (rgas_l, Mgas_l) = load_baryon_data()
+            ax.plot(rgal_d, Mgal_d, label="galaxies", color="tab:blue")
+            ax.plot(rgas_d, Mgas_d, label="gas", color="tab:orange")
+            ax.fill_between(rgas_d, Mgas_l, Mgas_u, alpha=0.25,
+                            color="tab:orange", lw=0)
+            interp = lambda x, y: ipt.interp1d(x, y, kind="cubic",
+                bounds_error=False, fill_value="extrapolate")(r)
+            xmbar = interp(rgal_d, Mgal_d) + interp(rgas_d, Mgas_d)
+            total_best = total_best + xmbar
+            Qtot = Qtot + xmbar[:, None]
+        else:
+            component(Qgal, gal_best, "galaxies", "tab:blue")
+            component(Qgas, gas_best,
+                      "gas (double beta)" if kbeta == 2 else "gas",
+                      "tab:orange")
+            total_best = total_best + gas_best + gal_best
 
-        if need_baryons:
-            if getdata:
-                (rgal_d, Mgal_d), (rgas_d, Mgas_d), (rgas_u, Mgas_u), \
-                    (rgas_l, Mgas_l) = load_baryon_data()
-                    
-                ax.plot(rgal_d, Mgal_d, label="galaxies")
-                ax.plot(rgas_d, Mgas_d, label="gas")
-                ax.fill_between(rgas_d, Mgas_l, Mgas_u, alpha=0.4, color="green")
-
-                # p Mgal(r) e Mgas(r) in r grid to build mtotal
-                if can_build_total:
-                    Mgal = ipt.interp1d(rgal_d, Mgal_d, kind="cubic",
-                                        bounds_error=False, fill_value="extrapolate")(r)
-                    Mgas = ipt.interp1d(rgas_d, Mgas_d, kind="cubic",
-                                        bounds_error=False, fill_value="extrapolate")(r)
-            else:
-                # analytical profiles (best fit)
-                Mgal = md.Mstar_nfw_like(r, pars["rstar"], pars["rhostar"])
-                Mgas = md.Mgas_beta_like(r,  pars["rsgas"], pars["rho0gas"])
-                ax.plot(r, Mgal, label="galaxies")
-                ax.plot(r, Mgas, label="gas")
-
-        # --- BCG curve + BCG uncertainty band ---
-        if show_bcg_band:
-            ax.loglog(r, bcg_best, ls="--", label="BCG")
-            ax.fill_between(r, Mlowbcg95, Mupbcg95, alpha=0.2)
-
-        # --- Total curve + total band (DM+BCG) shifted by baryons (deterministic shift) ---
-        if can_build_total:
-            Mtot_best = bcg_best + np.asarray(Mnfw_plot, dtype=float)
-
-            # baryonic shift on grid r
-            if getdata:
-                xmbar = (Mgas + Mgal) if (Mgas is not None and Mgal is not None) else 0.0
-            else:
-                xmbar = (Mgas + Mgal) if (Mgas is not None and Mgal is not None) else 0.0
-
-            Mtotal2 = Mtot_best + xmbar
-            ax.plot(r, Mtotal2, label="total")
-
-            # total CI band (DM+BCG) shifted by baryons
-            ax.fill_between(r, Mlowtot95 + xmbar, Muptot95 + xmbar, alpha=0.1, color="green")
+    if show_total:
+        component(Qtot, total_best, "total", "tab:green")
 
     # ----------------------------
     # 6) Main curve(s)
     # ----------------------------
-    if (kbcg == 1 and mass_string not in {"RG", "mTotal_GC"}):
+    if show_total:
         if mass_string == "gNFW_CDE":
-            ax.loglog(r, Mnfw_plot, label="Dark Matter+Dark Energy")
+            ax.loglog(r, Mnfw_plot, label="Dark Matter+Dark Energy", color="black")
             if MDE is not None:
-                ax.loglog(r, MDE, label="Dark Energy")
+                ax.loglog(r, MDE, label="Dark Energy", color="tab:purple", ls=":")
         else:
             ax.loglog(r, Mnfw_plot, label="Dark Matter", color="black")
     else:
-        ax.loglog(r, Mnfw_plot)
+        ax.loglog(r, Mnfw_plot, color="black",
+                  label="total" if is_total else None)
 
     # ----------------------------
     # 7) Optional y-limits in kbdt!=0 mode (kept from your logic)
@@ -1178,8 +1286,11 @@ if plot:
     # num = 1
     
     # b = 1 - 1/beta^2  (come nel tuo codice)
-    bb  = 1.0 - 1.0 / (beta**2)
-    bb0 = 1.0 - 1.0 / (beta2**2)
+    # with the same limits of the Fortran code (function betaan)
+    bb  = np.clip(1.0 - 1.0 / (beta**2), -20.0, 0.999)
+    bb0 = np.clip(1.0 - 1.0 / (beta2**2), -20.0, 0.999)
+    if anis_string == "O":   # beta(0) = -beta_infinity < 1
+        bb = np.maximum(bb, -0.999)
     
     # ---- choose nbeta ONCE ----
     ANIS_MAP = {
@@ -1191,6 +1302,7 @@ if plot:
         "gOM": 6,
         "gT":  7,
         "BP":  8,
+        "WJ":  9,
     }
     nbeta = ANIS_MAP.get(anis_string)
     if nbeta is None:
@@ -1199,16 +1311,13 @@ if plot:
     # ---- choose rbetac chain ONCE (same logic as your ifs) ----
     rbetac_chain = rm2  # default
     
-    # ML or OM use 'beta' as scale radius (your code: if nbeta==2 or 3 -> rbetac=beta)
-    if nbeta in (2, 3):
+    # ML, OM and WJ use 'beta' as scale radius
+    if nbeta in (2, 3, 9):
         rbetac_chain = beta
     
-    # gT: if freebeta>0 use rbeta
-    elif nbeta == 7 and freebeta > 0:
-        rbetac_chain = rbeta
-    
-    # BP always uses rbeta
-    elif nbeta == 8:
+    # In the other models rbeta in the file is the radius actually used 
+    # (r_-2 when it is not free). In the old files only if it is free.
+    elif nbeta in (4, 5, 6, 7, 8) and (has_mult or freebeta > 0):
         rbetac_chain = rbeta
     
     # ---- thin chains once ----
@@ -1228,7 +1337,7 @@ if plot:
     for j, ri in enumerate(r):
         betaprof = md.betaf(ri, rbetac_th, bb_th, nbeta, bb0_th)
     
-        q16, q50, q84, q025, q975 = qstats(betaprof)
+        q16, q50, q84, q025, q975 = qstats(betaprof, wth)
         bmlow[j], bmedian[j], bmup[j] = q16, q50, q84
         bmlow95[j], bmup95[j] = q025, q975
 

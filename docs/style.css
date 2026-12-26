@@ -1,0 +1,38 @@
+/* Style of the HTML version of the API documentation (HTML_EXTRA_STYLESHEET in docs/Doxyfile) */
+:root{--mm-blue:#1b3a5c;--mm-accent:#b4552d;--mm-link:#23629f;--mm-gray:#6b7280;--mm-rule:#d5dae1;--mm-code:#f5f6f8;--mm-sig:#eaf0f7}
+body,div,p,dl,table{font-family:"Source Sans 3","Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55}
+body{color:#1f2937}
+div.contents{max-width:900px;margin:0 auto;padding:16px 32px 64px}
+#titlearea{background:var(--mm-blue);border-bottom:3px solid var(--mm-accent);padding:14px 20px}
+#projectname{color:#fff;font-size:26px;font-weight:700}
+#projectnumber{color:#c9d6e5;font-size:15px;font-weight:400}
+#projectbrief{color:#c9d6e5;font-size:15px}
+div.header{background:none;border:0}
+div.headertitle{max-width:900px;margin:0 auto;padding:20px 32px 0}
+.title{color:var(--mm-blue);font-size:30px;margin:0}
+h1,h2,h3,h2.groupheader{color:var(--mm-blue);border-bottom:1px solid var(--mm-rule);font-weight:700;padding-bottom:4px;margin-top:36px}
+h2.groupheader{font-size:22px}
+h2.memtitle{background:none;border:0;color:var(--mm-blue);font-size:20px;padding:0;margin:36px 0 6px;float:none}
+.permalink{color:var(--mm-accent)!important}
+a,a:visited,.contents a:link,.contents a:visited{color:var(--mm-link)}
+div.memitem{box-shadow:none;border:1px solid var(--mm-rule);border-radius:6px;overflow-x:auto}
+div.memproto{background:var(--mm-sig);border:0;border-bottom:1px solid var(--mm-rule);box-shadow:none;text-shadow:none;border-radius:0;color:var(--mm-blue);padding:10px 14px}
+div.memdoc{background:#fff;border:0;box-shadow:none;border-radius:0;padding:6px 16px 14px}
+.memproto table,.memproto td{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+table.memberdecls td{background:none;border:0;box-shadow:none}
+.memItemLeft,.memItemRight{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;padding-top:10px}
+.memSeparator{border-bottom:1px solid #eef0f3}
+.mdescRight{color:var(--mm-gray);padding-bottom:8px}
+div.fragment{background:var(--mm-code);border:0;border-left:3px solid var(--mm-link);border-radius:4px;padding:10px 14px;margin:8px 0;overflow-x:auto}
+div.line,code,p code,td code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.5}
+code{background:var(--mm-code);border-radius:3px;padding:1px 4px}
+span.comment{color:var(--mm-gray)}span.keyword,span.keywordtype{color:var(--mm-link)}span.keywordflow{color:var(--mm-accent)}
+dl.params dt,dl.section dt,dl.return dt{color:var(--mm-accent);font-weight:700;margin-top:12px}
+dl.section,dl.note,dl.warning{border:0;background:none;padding:0;box-shadow:none}
+dl.section dd{margin-left:0}
+table.params td{padding:4px 12px 4px 0;border-bottom:1px solid #eef0f3;vertical-align:top}
+.params .paramname{color:var(--mm-blue);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+table.markdownTable{border-collapse:collapse;margin:12px 0;width:100%}
+table.markdownTable td,table.markdownTable th{border:0;border-bottom:1px solid var(--mm-rule);padding:7px 10px;text-align:left}
+th.markdownTableHeadLeft,th.markdownTableHeadNone,th.markdownTableHeadCenter{background:var(--mm-sig);color:var(--mm-blue)}
+@media(max-width:700px){div.contents,div.headertitle{padding-left:14px;padding-right:14px}}

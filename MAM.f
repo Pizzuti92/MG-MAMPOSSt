@@ -6,71 +6,58 @@
 ! **********************************************************************
 ! **********************************************************************
 
-!>   \addtogroup MAM MG-MAMPOSSt main ingredients
-!>   @details List of the main functions and subroutines needed for the execution
-!!   of MG-MAMPOSSt. 
-!>   This block includes all the fundamental routines and functions on which the 
-!!   MG-MAMPOSSt method is based. The central core is represented by the
-!!   mamposst() subroutine, which computes the tabulated \f$-\ln \mathcal{L}\f$.
+
+!> \ingroup MAM
+!> @brief Main routine: run the MG-MAMPOSSt method on a data-set and
+!! write the tabulated \f$ -\ln\mathcal{L} \f$ or the MCMC chain.
+!> @details MAMPOSSt subroutine computes the Log-likelihood in the
+!! projected phase space. This is the core of the MG-MAMPOSSt code.
+!! Along with the input data, mamposst() requires as external input
+!! the values of all the input parameters/Options of MG-MAMPOSSt
+!! along with the file names. In particular:
+!> - name and id number of the output likelihood file: `iu60`. In
+!!   the MCMC mode each line is a point of the chain with its
+!!   multiplicity, to be used as weight in the marginalization
+!> - name and id number of the output file of projected position and
+!!   velocity with the associated probability p(R_i,v_i): `iu20`
+!> - name and id number of the output file containing the best fit
+!!   of projected number density profile: `iu30`
+!> - input parameters in `pars_test.txt` described in the
+!!   documentation and named as in the COMMON block `paramsoptS.i`
+!> - The `Options.txt` file, read within the subroutine
 !>
-!>   All the routines in this block need external inputs as described below.
-!!   In particular, the COMMON block of parameters "paramsoptS.i" should always be included.
-
-
-!>  \ingroup MAM
+!> In the case of `Nclust>1` in `Options.txt`, the mamposst()
+!! subroutine requires the additional data-files:
+!! `data/datphys_<i>.dat`, where "i" is an integer number larger
+!! than 1.
+!> @param[in] di REAL*8 array(npg1), projected distance in Mpc
+!> @param[in] ve REAL*8 array(npg1), line-of-sight velocity [km/s]
+!> @param[in] eve REAL*8 array(npg1), velocity error [km/s]
+!> @param[in] npg1 INTEGER*4, number of galaxies in the phase space
+!> @param[out] rso REAL*8 array(npg1), projected distance in Mpc of
+!!   the galaxies considered in the fit
+!> @param[out] vso REAL*8 array(npg1), line-of-sight velocity [km/s]
+!!   of the galaxies considered in the fit
+!> @par Example of usage
+!> Assuming to have read data and all the input parameters in
+!! pars_test.txt and Options.txt:
+!> \code{.f90}
+!>      open(20,file="rnvn.dat",status='unknown')
+!>      open(30,file="Npar.dat",status='unknown')
+!>      open(60,file="MaxLik.dat",status='unknown')
+!>      iu20=20
+!>      iu30=30
+!>      iu60=60
+!>      call mamposst(di,ve,eve,rso,vso,npg1)
+!>      close(30)
+!>      close(60)
+!> \endcode
+!>
+!> Note that the file "iu20" is closed within the mamposst
+!! subroutine.
+!> @author A. Biviano, G. Mamon, G. Boue', L. Pizzuti
       subroutine mamposst(di,ve,eve,rso,vso,npg1)
-!> @authors A. Biviano, G. Mamon, G. Boue', L. Pizzuti
-     
-!>    @details MAMPOSSt subroutine computes the Log-likelihood in the projected
-!!     phase space. 
-!>     This is the core of the MG-MAMPOSSt code. Along with
-!!     the input data, mamposst() requires as external
-!!     input the values of all the input parameters/Options of 
-!!     MG-MAMPOSSt 
-!!     along with the file names. In particular:
-!>     - name and id number of the output likelihood file: `iu60`
-!>     - name and id number of the output file of projected position  
-!!       and velocity with the associated probability p(R_i,v_i): `iu20`
-!>     - name and id number of the output file containing the best fit of
-!!      projected number density profile: `iu30`
-!>     - input parameters in `test_pars.txt` described in 
-!!       the documentation and named as in the COMMON block `paramsoptS.i`
-!>     - The `Options.txt` file, read within the subroutine 
-!>
-!>  In the case of `Nclust>1` 
-!! in `Options.txt`, the 
-!! mamposst() subroutine requires the additional data-files:
-!> `data/datphys_<i>.dat`,
-!! where "i" is an integer number larger than 1.
- 
-!>    
-!>     @param[in] di(npg1)  dimension REAL*8   projected distance in Mpc
-!>     @param[in] ve(npg1)  dimension REAL*8   line-of-sight velocity [km/s]
-!>     @param[in] eve(npg1) dimension REAL*8   velocity error [km/s]
-!>     @param[in] npg1      INTEGER*4          number of galaxies in the 
-!!     phase space    
-!> 
-!>     @param[out] rso(npg1) dimension REAL*8   projected distance in Mpc of the 
-!!     galaxies considered in the fit  
-!>     @param[out] vso(npg1)  dimension REAL*8  line-of-sight velocity [km/s] of
-!!     the galaxies considered in the fit 
 
-!>     Example of usage, assuming to have read data and all the input parameters
-!!     in pars_test.txt and Options.txt:
-!>
-!>   \code{.f}
-!>          
-!>          open(20,file="rnvn.dat",status='unknown')
-!>          open(30,file="Npar.dat",status='unknown')
-!>          open(60,file="MaxLik.dat",status='unknown')
-!>          iu20=20
-!>          iu30=30
-!>          iu60=60
-!>          call mamposst(di,ve,eve,rso,vso,npg1)
-!>          close(30)
-!>          close(60) 
-!>    \endcode
-!>    Note that the file "iu20" is closed within the mamposst subroutine.
 
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -81,7 +68,7 @@
      &     xfv(2), sigma(npar) 
       dimension dpp(25000),vpp(25000),epp(25000),wpp(25000), 
      &     did(25000),viv(25000),eie(25000),wiw(25000)
-      dimension freepar(npar),freelow(npar),freeup(npar),wpar(5000),
+      dimension freepar(npar),freelow(npar),freeup(npar),wpar(10000),
      &     xi(npar,npar)
       CHARACTER(len= 1) ARR1
       character(len= 2) arr2
@@ -134,7 +121,7 @@ c     The radial selection range is in units of Mpc
       rupinmpc=rupin
 
       do j=1,npg1
-         if (di(j).ge.rlowinmpc.and.
+         if (di(j).ge.rlowinmpc.and.di(j).gt.0.d0.and.
      &        di(j).le.rupinmpc) then
             jsel=jsel+1
             r(jsel)=di(j)
@@ -150,6 +137,11 @@ c     The radial selection range is in units of Mpc
       write(11,932) nga,rlow,rup
  932  format(/' Using ',i5,' galaxies in the fits',/,
      +     ' in the radial range: ',f6.3,'--',f6.3,' Mpc')
+
+      if (nga.lt.2) then
+         write(*,*) 'ERROR: less than 2 galaxies between Rlow and Rup'
+         stop 'ERROR: less than 2 galaxies in the fit'
+      endif
 
 c     Best-fit to N(R) external to MAMPOSSt, if required
 
@@ -229,6 +221,23 @@ c!       write(*,*) fbars(x), fbars2(x)
 c!      enddo
 c      endif
 
+c     default values of the options
+      kpro=1
+      Nclust=1
+      nsingle=0
+      istop=0
+      do i=1,11
+         teps(i)=0.1d0
+      enddo
+      delik=0.3d0
+      nskip=0
+      nres=0
+      nequ=0
+      nsame=0
+      ios=0
+      inquire(file='Options.txt',exist=eval)
+      if (.not.eval) write(*,*) 'WARNING: Options.txt not found: ',
+     &   'default values are used'
 c     switches to control the grid search *****************	            
       open(fh, file='Options.txt')
 
@@ -250,7 +259,7 @@ c     switches to control the grid search *****************
         
         !devo togliere gli spazi all'inizio
             ic=1
-            do while(scan(buffer(ic:ic),' ').ne.0) 
+            do while(ic.lt.300.and.buffer(ic:ic).eq.' ')
             !aumenta la posizione se trovi uno spazio
              ic=ic+1
   
@@ -458,7 +467,7 @@ c     of 0.5 to 1.8 the real r200
           if(nres.eq.1) dd=0.08
         endif
         deltarv=dd/nr200
-        kr200=-nr200/2
+         kr200=-nr200/2-1  ! incremented before use (label 727)
  
       else
          kr200=0
@@ -528,12 +537,14 @@ c     define free parameters
       endif
       if (ntmass.gt.0) then   ! modified grav parameter
          ip=ip+1   
-         if (kmp.ne.8) freepar(ip)=dlog10(facguess*tmassg)
+         if (kmp.ne.8.and.kmp.ne.20) 
+     &      freepar(ip)=dlog10(facguess*tmassg)
          if (kmody.eq.1.and.kmp.ne.8.or.kmp.eq.17) then
          ! in the case of CS 
             freepar(ip)=(1-dexp(-facguess*tmassg*0.1))
          endif
-	     if (kmp.eq.8) then
+         if (kmp.eq.20) freepar(ip)=facguess*tmassg  !already a log10
+         if (kmp.eq.8) then
            freepar(ip)=(facguess*(tmassg))
            if (tmassg.eq.0.0) freepar(ip)=(facguess*(tmassg+1.e-4)) 
          endif !For BH gravity Y1 can be negative
@@ -565,7 +576,11 @@ c     define free parameters
       
       if (nA3.gt.0) then    !dA3 MG parameter
        ip=ip+1
-       freepar(ip)=dlog10(facguess*dA3g)
+       if (kmp.eq.20) then
+        freepar(ip)=facguess*dA3g   !already a log10
+       else
+        freepar(ip)=dlog10(facguess*dA3g)
+       endif
       else
          ipar(10)=0
       endif    
@@ -579,7 +594,11 @@ c     define free parameters
        
       if (nhone.gt.0) then   ! screening parameter
          ip=ip+1
-         freepar(ip)=dlog10(facguess*screeg)
+         if (kmp.eq.8.or.kmp.eq.20) then
+          freepar(ip)=facguess*screeg  !can be negative
+         else
+          freepar(ip)=dlog10(facguess*screeg)
+         endif
          if (kmody.eq.1.and.kmp.ne.8.or.kmp.eq.17) then
          !if(kmp.eq.9.or.kmp.eq.11.or.kmp.eq.12.or.kmp.eq.15) then
           freepar(ip)=facguess*screeg/(facguess*screeg+1)
@@ -639,7 +658,7 @@ c     define free parameters
      &             screeg,cbe0g,rjafg,xmstarg,dA3g,rbetag,kmp,kani
       write(*,622) nfreepar,ipar,r200g,rcg,rsg,cbeg,tmassg,
      &             screeg,cbe0g,rjafg,xmstarg,dA3g,rbetag,kmp,kani
- 622  format(/,' Number of free parameters = ',i1,/
+ 622  format(/,' Number of free parameters = ',i2,/
      & 'r200, r_tr, r_s, anis1, A1, A2, anis2, rjaf, M/L, A3, rbeta = ',
      &  11(i1,1x),/,
      &         ' Initial guess values: ',11(f6.3,1x),/,
@@ -647,7 +666,7 @@ c     define free parameters
      &     ' anisotropy model= ',i2,/)
       
       !For DHOST, the optimization algorithm cannot work with Y2
-      if(kmp.eq.8.and.nhone.gt.1) then
+      if(kmp.eq.8.and.nhone.gt.0.and.kopt.ge.0) then
        ipar(6)=0 
        nfreepar=nfreepar-1
        write(*,*) "MG second parameter not optimized in kinematic BH"
@@ -661,7 +680,7 @@ c     Setting switches
       if (nrs.eq.-1) kmfl=1   ! Mass follows Light
       if (nrs.eq.-2) klcdm=1 ! LCDM c=c(M)
       if (nbs.eq.-1) kaml=1 ! a_ML = r_s
-      if (nbs.eq.-1) khm=1  ! HM beta(r)
+      if (nbs.eq.-2) khm=1  ! HM beta(r)
 
 c     start optmization unless not required
 
@@ -806,14 +825,29 @@ cc 294        inew=inew+1
          endif
          
       endif
-      call calfun(nfreepar,freepar,f) !compute the likelihood at
-				      !the minimum found
-      
       call freepareva(nfreepar,freepar,r200new,rcnew,rsnew,cbnew,
      & tmassnew,scrnew,dA3new,cb0new,rbetanew,rjafnew,xmsnew)
+c     A best fit outside the limits is moved just inside the closest one.
+c     This is done before computing the likelihood, as POWELL can end at
+c     arbitrarily large values of the parameters
+      if (kprmas.ne.1) then !otherwise limits are in log10 M200, c200
+       call inrange(r200new,r2low,r2up,'r200')
+       if (kmfl.ne.1.and.klcdm.ne.1) 
+     &    call inrange(rsnew,rslow,rsup,'rs')
+      endif
+      if (klfm.ne.1.and.nrc.ne.-2) call inrange(rcnew,rclow,rcup,'rc')
+      if (kaml.ne.1) call inrange(cbnew,blow,bup,'beta')
+      call inrange(tmassnew,tmlow,tmup,'A1')
+      call inrange(scrnew,scrlow,scrup,'A2')
+      call inrange(dA3new,dA3low,dA3up,'A3')
+      call inrange(cb0new,cb0low,cb0up,'beta2')
+      call inrange(rbetanew,rbetalow,rbetaup,'rbeta')
+      call inrange(rjafnew,rjalow,rjaup,'rjaffe')
+      call inrange(xmsnew,xmalow,xmaup,'M/L')
+      call tieparams(r200new,rcnew,rsnew,cbnew)
       !At the end of the optimization, if Y2 was a free parameter,
       !put it back to free
-      if(kmp.eq.8.and.nhone.gt.1) ipar(6)=1 
+      if(kmp.eq.8.and.nhone.gt.0) ipar(6)=1
       call sigmaeva(npar,sigma) 
 
       
@@ -825,6 +859,7 @@ cc 294        inew=inew+1
       nfv=2 !dimension parameter for vmaxlik
        
       rs=rsnew
+      rc=rcnew
       cbe=cbnew
       cbe0=cb0new
       rbeta=rbetanew
@@ -853,8 +888,12 @@ cc 294        inew=inew+1
       
       
       call vmaxlik(nfv,xfv,fml2)
-
-
+      if (kbcg.eq.1.and.kbdt.eq.1) then
+         rtbcg=20. !Max radius for the integration of the BCG integral
+         call vdplik(chibcg)
+         fml2=fml2+chibcg
+      endif
+      f=fml2
        
       write(*,429) r200new, rcnew, rsnew, cbnew, tmassnew, scrnew, 
      & dA3new, cb0new,rbetanew,rjafnew,xmsnew, fml2
@@ -890,6 +929,10 @@ cc 294        inew=inew+1
       endif
         
       call vmaxlik(nfv,xfv,fml3)
+      if (kbcg.eq.1.and.kbdt.eq.1) then
+         call vdplik(chibcg)
+         fml3=fml3+chibcg
+      endif
       write(*,*) 'likelihood of the initial value and Delta chi square:'
       write(*,*) 'parametrs, -logL, Delta chi square:'
       write(*,439) r200,rc, rs, cbe,tmass,screen,cbe0,rjaf,xmstar,dA3,
@@ -897,8 +940,6 @@ cc 294        inew=inew+1
  439  format(10(f6.3,2x),(f10.3,2x),f6.3)
 
 
-          
-      
       rcdf=dabs((rc-rcnew)/rcnew)
       rsdf=dabs((rs-rsnew)/rsnew)
       r2df=dabs((r200-r200new)/r200new)
@@ -973,70 +1014,22 @@ cc 294        inew=inew+1
        
       endif
 
-c   if the best fit are out of the range, stop the code
-      if(r200new.gt.r2up.or.r200new.lt.r2low) then
-       write(*,*) 'Warning: best fit outside the prior range'
-       write(*,*) 'redefine the best fit as the average value'
-       r200new=(r2up+r2low)/2
+c     for LogMCPrior the limits refer to M200 and c200
+      if (kprmas.eq.1) then
+c     limits are in log10(M200), log10(c200): go back to the guess
+c     values if the best fit is outside
+       h2z=h0**2*((1+za)**3*Omegam+Olam)
+       dlogm2t=dlog10(h2z*100/grav*r200new**3)
+       dlogc2t=dlog10(r200new/rsnew)
+       if (dlogm2t.gt.r2up.or.dlogm2t.lt.r2low.or.
+     &     dlogc2t.gt.rsup.or.dlogc2t.lt.rslow) then
+        write(*,*) 'Warning: best fit M200,c200 outside the prior range'
+        write(*,*) 'redefine the best fit r200, rs as the guess values'
+        r200new=temp
+        rsnew=rsg
+       endif
       endif
-      if(rsnew.gt.rsup.or.rsnew.lt.rslow) then
-       write(*,*) 'Warning: best fit "rs" outside the prior range'
-       write(*,*) 'redefine the best "rs" fit as the average value'
-       rsnew=(rsup+rslow)/2
-      endif 
-      if(rcnew.gt.rcup.or.rcnew.lt.rclow) then
-         write(*,*) 'Warning: best fit "rc" outside the prior range'
-        write(*,*) 'redefine the best fit "rc" as the average value'
-        rcnew=(rcup+rclow)/2
-      endif 
-      if(cbnew.gt.bup.or.cbnew.lt.blow) then
-        write(*,*) 'Warning: best fit "beta" outside the prior range'
-        write(*,*) 'redefine the best fit "beta" as the average value'
-        cbnew=(bup+blow)/2
-      endif 
-      if(tmassnew.gt.tmup.or.tmassnew.lt.tmlow) then
-        write(*,*) 'Warning: best fit "tmass" outside the prior range'
-        write(*,*) 'redefine the best fit "tmass" as the average value'
-        tmassnew=(tmup+tmlow)/2
-      endif
-      if(scrnew.gt.scrup.or.scrnew.lt.scrlow) then
-       
-       write(*,*) 'Warning: best fit "screen" outside the prior range'
-       write(*,*) 'redefine the best fit "screen"  as the average value'
-       scrnew=(scrup+scrlow)/2
-       
-      endif
-      if(cb0new.gt.cb0up.or.cb0new.lt.cb0low) then
-        write(*,*) 'Warning: best fit "beta2" outside the prior range'
-        write(*,*) 'redefine the best fit "beta2" as the average value'
-        cb0new=(cb0up+cb0low)/2
-      endif 
 
-      if(rbetanew.gt.rbetaup.or.rbetanew.lt.rbetalow) then
-        write(*,*) 'Warning: best fit "rbeta" outside the prior range'
-        write(*,*) 'redefine the best fit "rbeta" as the average value'
-        rbetanew=(rbetaup+rbetalow)/2
-      endif
-      
-      if(rjafnew.gt.rjaup.or.rjafnew.lt.rjalow) then
-        write(*,*) 'Warning: best fit "rjaffe" outside the prior range'
-        write(*,*) 'redefine the best fit "rjaffe" as the average value'
-        rjafnew=(rjaup+rjalow)/2
-      endif 
-      
-      if(xmsnew.gt.xmaup.or.xmsnew.lt.xmalow) then
-        write(*,*) 'Warning: best fit "M*/L" outside the prior range'
-        write(*,*) 'redefine the best fit "M*/L" as the average value'
-        xmsnew=(xmaup+xmalow)/2
-      endif 
-      
-      if(dA3new.gt.dA3up.or.dA3new.lt.dA3low) then
-        write(*,*) 'Warning: best fit "dA3" outside the prior range'
-        write(*,*) 'redefine the best fit "dA3" as the average value'
-        dA3new=(dA3up+dA3low)/2
-      endif 
-      
-      
  732  continue  
       
       write(*,*)  ''   
@@ -1055,27 +1048,29 @@ c   if the best fit are out of the range, stop the code
       if(kbcg.eq.0.and.kmp.ne.13) then
        if(nlens.eq.0) then
          WRITE(iu60,'(11(a13,2x))') 'r200','rc','rs','cbe','A1','A2',
-     & 'A3','cbe0','rbeta','-log(P)', 'anisotropy'
+     & 'A3','cbe0','rbeta','-log(P)', 'multiplicity'
          WRITE(iu60,'(11(a13,2x))') '[Mpc]','[Mpc]','[Mpc]','-','-','-',
      & '-','-','[Mpc]', '-' ,'-' 
        else
-         WRITE(iu60,'(11(a13,2x))') 'r200','rc','rs','cbe','A1','A2',
-     & 'A3','cbe0','rbeta','-log(P*Plens)', 'anisotropy'
-        WRITE(iu60,'(11(a13,2x))') '[Mpc]','[Mpc]','[Mpc]','-','-','-',
-     & '-','','[Mpc]', '-', '-'      
+         WRITE(iu60,'(12(a13,2x))') 'r200','rc','rs','cbe','A1','A2',
+     & 'A3','cbe0','rbeta','-log(P)',
+     & 'multiplicity','-log(Plens)'
+        WRITE(iu60,'(12(a13,2x))') '[Mpc]','[Mpc]','[Mpc]','-','-','-',
+     & '-','-','[Mpc]', '-', '-','-'
        endif
        write(iu60, *) ''  
       else  
        if(nlens.eq.0) then
          WRITE(iu60,'(13(a13,2x))') 'r200','rc','rs','cbe','A1','A2',
-     &   'A3','cbe0','rbeta','rjaffe','M/L','-log(P)', 'anisotropy'
+     &   'A3','cbe0','rbeta','rjaffe','M/L','-log(P)', 'multiplicity'
          WRITE(iu60,'(13(a13,2x))') '[Mpc]','[Mpc]','[Mpc]','-','-','-',
      & '-','-','[Mpc]','[Mpc]','-', '-','-' 
        else
-         WRITE(iu60,'(13(a13,2x))') 'r200','rc','rs','cbe','A1','A2',
-     & 'A3','cbe0','rbeta','rjaffe','M/L','-log(P*Plens)', 'anisotropy'
-        WRITE(iu60,'(13(a13,2x))') '[Mpc]','[Mpc]','[Mpc]','-','-','-',
-     & '-','-', '[Mpc]','[Mpc]','-', '-','-'      
+         WRITE(iu60,'(14(a13,2x))') 'r200','rc','rs','cbe','A1','A2',
+     & 'A3','cbe0','rbeta','rjaffe','M/L','-log(P)',
+     & 'multiplicity','-log(Plens)'
+        WRITE(iu60,'(14(a13,2x))') '[Mpc]','[Mpc]','[Mpc]','-','-','-',
+     & '-','-', '[Mpc]','[Mpc]','-', '-','-','-'
        endif
        write(iu60, *) ''  
       endif
@@ -1089,85 +1084,8 @@ c   if the best fit are out of the range, stop the code
         nstar=int(10304*start, kind=8)
         nseed = 123434789+(-1)**nstar*nstar
         
-        if (kopt.lt.0) then
-          rs=rsnew
-          cbe=cbnew
-          cbe0=cb0new
-          rbeta=rbetanew
-          rc=rcnew
-          xfv(1)=rs
-          xfv(2)=cbe
-          r200=r200new
-          tmass=tmassnew
-          screen=scrnew
-          dA3 = dA3new
-          rjaf=rjafnew
-          xmstar=xmsnew
-        
+        nlonly=0    !do only lensing analysis
 
-         if (kmp.eq.11.or.kmp.eq.12) then
-            xscCH=alimi
-            alimit=alimi
-            alimbc=0.0001
-            call find_xsc(xscCH,alimit)
-         endif            
-
-
-      !Environmental screening  - correct advanced modelling
-         if (kmp.eq.17) then
-          xlim = 1.0e-3
-          xscCH = ScreenGen(xlim)
-        endif
-        
-        
-         call vmaxlik(nfv,xfv,f)
-         !write(*,*) r200,rs,cbe, f
-         
-        endif
-        fmlb=f
-        
-!********* add the BCG analysis ****************************************
-        if (kbcg.eq.1.and.kbdt.eq.1) then
-         rtbcg=20. !Max radius for the integration of the BCG integral
-         call vdplik(chibcg)
-         fmlb=fmlb+chibcg
-        endif
-
-        nlonly=0    !do only lensing analysis 
-! **********************************************************************
-
-        if (nlens.eq.1.and.naddlens.eq.0) then
-        !If you have to add the lensing distribution, do it only 
-        !when you don't have it in an additional file
-
-         if (kmody.eq.1.and.kmp.ne.8) then
-           fmlb=fmlb-Plens(r200,rs)
-           if (nlonly.eq.1) then
-            fmlb=-Nclust*Plens(r200,rs)
-           endif
-         endif
-         !TO ADD LENSING BCG (constraints on rjaffe and gamma)
-         !First attempt - only rs and r200
-         if (kmp.eq.17) then 
-           fmlb=fmlb-Plens(r200,rs)
-
-           if (nlonly.eq.1) then
-            fmlb=-Nclust*Plens(r200,rs)
-           endif
-         endif
-         
-         if(kmp.eq.8) then
-           call Likelens_bh(nplens,plen)
-           fmlb=fmlb+plen
-           if (nlonly.eq.1) then
-            fmlb=plen*Nclust
-            
-           endif
-         endif
-         
-         
-        endif
-        
 c============ voglio trasformare i bounds  =============================
 c             trasformare tmass
       
@@ -1215,53 +1133,99 @@ c****** defines temporary variables ************************************
         rhosta = rhost1
         rsgnta = rsga1
         rstnta = rst1
+        rhg2ta = rhog2
+        rsg2ta = rsga2
         
         
-        r2toput = r2t
-        rstoput = rsst
-        if (kprmas.eq.1) then
-        !TEST LOG PRIOR M2, C2
-            h2z=h0**2*((1+za)**3*Omegam+Olam)
-            dlogm2t = dlog10(h2z*100/Grav*r2t**3)
-            dlogc2t = dlog10(r2t/rsst)
-                
-            r2toput = dlogm2t
-            rstoput = dlogc2t
+c     Starting point: tied parameters, likelihood, BCG, lensing and
+c     prior are evaluated exactly as for the points of the chain
+        call tieparams(r2t,rct,rsst,cbt)
+        r200=r2t
+        rc=rct
+        rs=rsst
+        cbe=cbt
+        cbe0=cb0t
+        rbeta=rbt
+        tmass=tmt
+        screen=scrt
+        dA3=dA3t
+        rjaf=rjat
+        xmstar=xmst
+        xfv(1)=rs
+        xfv(2)=cbe
+        call setscreen()
+        call clusterlike(nfv,xfv,Nclust,nsingle,fmlb)
+        if (kbcg.eq.1.and.kbdt.eq.1) then
+         rtbcg=20. !Max radius for the integration of the BCG integral
+         call vdplik(chibcg)
+         fmlb=fmlb+chibcg
         endif
-        !add the initial prior to the likelihood
-        if (ipriorGauss.ne.1) then
-          call priord(r2toput,rct,rstoput,cbt,tmt,scrt,dA3t,
-     &    cb0t,rbt,rjat,xmst,poini)
-        else
-          call priorG(r2toput,rct,rstoput,cbt,tmt,scrt,dA3t,
-     &    cb0t,rbt,rjat,xmst,poini) 
-        endif 
-        
-        !Add the distribution of the baryons
-        !If no baryons included, this is just a constant term
-        !call propose_baryons_rw_log(nseed, 0.05d0)
-        !call baryon_prior_penalty(pbar)
-        
+        call lenslike(plen)
+        fmlb=fmlb+Nclust*plen
+        if (nlonly.eq.1) fmlb=Nclust*plen
 
-        fmlb = fmlb - poini !(at the beginning, the baryons posterior is always zero)
-        fml2 = fmlb !Check
+        !the baryons prior is zero at the beginning
+        call evalprior(r2t,rct,rsst,cbt,tmt,scrt,dA3t,cb0t,rbt,
+     &    rjat,xmst,poini)
+        if (fmlb.ge.1.d29) then
+         write(*,*) 'WARNING: the starting point has zero likelihood.'
+         write(*,*) 'Check for outliers in velocity and the guess',
+     &     ' values'
+        endif
+        if (poini.lt.-1.d29) then
+         write(*,*) 'WARNING: the starting point has zero prior',
+     &    ' probability: it is excluded from the chain'
+         fmlb = 1.d30
+        else
+         fmlb = fmlb - poini
+        endif
+        fml2 = fmlb
+        dlpt = 0.0d0       !lensing of the current state (from file)
+        plent = Nclust*plen !lensing of the current state (analytic)
+        nsteps = 0
+c     the starting point is the best fit until a better one is found
+        plenmingrid=plent+dlpt
+        fmlmingrid=fmlb-plent
+        cmin=fmlb
+        r200mingrid=r2t
+        rcmingrid=rct
+        rsmingrid=rsst
+        cbmingrid=cbt
+        cb0mingrid=cb0t
+        rbmingrid=rbt
+        tmingrid=tmt
+        smingrid=scrt
+        dAmingrid=dA3t
+        rjmingrid=rjat
+        xmmingrid=xmst
+        xfn1best=rct
+        rhgbest=rhgta
+        rhosbest=rhosta
+        rsgbest=rsgnta
+        rstbest=rstnta
+        rhg2best=rhg2ta
+        rsg2best=rsg2ta
+        ngamin=nga
+        rlowmin=rlow
+        rupmin=rup
+        do j=1,nga
+           rso(j)=r(j)
+           vso(j)=v(j)
+        enddo
         
         
         
 c********************************************************************** 
-        write(*,*) 'MCMC over ', Nsample, 'trials'   
+        write(*,*) 'MCMC: ', Nsample, ' accepted points requested'
         cdc=0 !Dhost model with Y1=Y2=y
 
         write (*,428) r2t, rct, rsst, cbt,
      &       tmt, scrt, dA3t, cb0t,rbt, rjat,xmst,fml2, plen
      !always accept the first trial
-          if (kbcg.eq.1.or.kmp.eq.13) then
-           write(iu60,274) r2t,rct,rsst,cbt,tmt,scrt,dA3t,cb0t,rbt,rjat,
-     &      xmst,fmlb,kani
-          else 
-            write(iu60,674) r2t,rct,rsst,cbt,tmt,scrt,dA3t,
-     &       cb0t,rbt,fmlb,kani 
-          endif
+c     The chain has one line for each accepted point: it is written when
+c     the chain leaves it, with the number of steps spent there
+c     (multiplicity), which is the weight for the marginalization
+        mult=1
 
         do while (icount<Nsample)
 
@@ -1318,51 +1282,46 @@ c ==================================================
           if (nlens.eq.0) then
            stop("ERROR! You selected nlens = 0, no lensing here")
           endif
-          !Read the lensing data from the file 
-          select case(kmp)
-           case(9,11,12,15,16)
-              read(82,*, iostat=ios) r200_f, rs_f, dlp 
-               if(ios < 0) then
-                close(82)
-                exit
-              endif
-              rsn = rs_f
-              r200n = r200_f
-              
-           case(10,17) !when you have gamma as free parameter    
-              read(82,*, iostat=ios) r200_f, rs_f, dA3_f, dlp  
-              
-              if(ios < 0) then
-                close(82)
-                exit
-              endif
-              rsn = rs_f
-              r200n = r200_f
-              dA3n = dA3_f
-                                                                                             
-           case(8) !For DHOST, you read also the MG parameters
-              read(82,*, iostat=ios) r200_f, rs_f, dA1_f, dA2_f, dlp 
-              if(ios < 0) then
-                close(82)
-                exit
-              endif
-              rsn = rs_f
-              r200n = r200_f
-              tmassn = dA1_f
-              scrn  =  dA2_f
-              
-           case default
-              !noPrior = 1 !To accept all the points. Test ongoing
-              read(82,*, iostat=ios) r200_f, rs_f, dlp 
-              if(ios < 0) then
-                close(82)
-                exit
-              endif
-              rsn = rs_f
-              r200n = r200_f
-           end select
-          
+          !Read the lensing data from the file (see lensing_columns)
+          call readlens(82,dlp,ios)
+          if (ios.lt.0) then
+             close(82)
+             exit
+          endif
+          call setlens(r200n,rsn,tmassn,scrn,dA3n,xmsn)
+
          endif 
+
+        call tieparams(r200n,rcn,rsn,cbn)
+
+        if (noPrior.eq.1.and.ipriorGauss.ne.1) then
+c     AcceptAll: draw again the parameters which do not come from the
+c     lensing file until they are inside the prior. This is done BEFORE
+c     the likelihood, which then refers to the stored parameters
+         call evalprior(r200n,rcn,rsn,cbn,tmassn,scrn,dA3n,cb0n,rben,
+     &    rjan,xmsn,pout1)
+         ntry=0
+         do while (pout1.ne.0.0.and.ntry.lt.10000)
+          ntry=ntry+1
+          r200n=r2t
+          rcn=rct
+          rsn=rsst
+          cbn=cbt
+          cb0n=cb0t
+          rben=rbt
+          tmassn=tmt
+          dA3n=dA3t
+          scrn=scrt
+          rjan=rjat
+          xmsn=xmst
+          call tranmod(r200n,rcn,rsn,cbn,
+     &     tmassn,scrn,dA3n,cb0n,rben,rjan,xmsn,sigma,npar,nseed)
+          call setlens(r200n,rsn,tmassn,scrn,dA3n,xmsn)
+          call tieparams(r200n,rcn,rsn,cbn)
+          call evalprior(r200n,rcn,rsn,cbn,tmassn,scrn,dA3n,cb0n,
+     &     rben,rjan,xmsn,pout1)
+         enddo
+        endif
 
         !Now add the baryons
         rhgn = rhgta
@@ -1372,6 +1331,10 @@ c ==================================================
         
         
         call propose_baryons_rw_lin(rhgn, rhosn,rsgn,rstn,
+     &           nseed, 0.1d0)
+        rhg2n = rhg2ta
+        rsg2n = rsg2ta
+        if (kalpha.eq.2) call propose_gas2_rw_lin(rhg2n,rsg2n,
      &           nseed, 0.1d0)
     
         rs=rsn
@@ -1389,6 +1352,8 @@ c ==================================================
         rhost1 = rhosn
         rsga1 = rsgn
         rst1 = rstn
+        rhog2 = rhg2n
+        rsga2 = rsg2n
         if(cdc.eq.1) screen=tmassn
         rc=rcn
                   
@@ -1398,48 +1363,22 @@ c ==================================================
         rm200=100.*hz*hz/grav*r200**3
         cmean=6.76*(rm200/1.e12)**(-0.098)
         v200=10.*hz*r200
-        !Checkpoint 2
-        !write(*,*) r200, rs, rbeta, cbe, cbe0
 
-c     Mass follows light
-c
-         if (kmfl.eq.1) then
-          rs=rc
-         elseif (klcdm.eq.1) then
-c
-c     concentration from c=c(M)
-c
-          rs=r200/cmean
-
-c     Analysis of the Euclid sample. Ha-line galaxies, should have rc = 4*rs          
-          if (kfs2.eq.1) rc = 2 * rs
-         endif
-         
-c     a_ML forced = r_s
-c
-         if (kaml.eq.1) cbe=rs
-
-c     
-c     Light follows Mass (TLM)
-c
-         if (klfm.eq.1) then
-            rc=rs  ! assume N(R) and M(r) chosen with same model
-            if (kmp.eq.1.and.knfit.eq.2) rc=2.*rs ! NFW M(r), Her N(R)
-            if (kmp.eq.2.and.knfit.eq.1) rc=rs/2. ! Her M(r), NFW N(R)
-         endif
-c     
-cc     If considering the universal distrib of interlopers
-cc     the surface density profile cannot be as concentrated
-cc     as the mass density profile; we use the factor found
-cc     in MBM for R<r200
-c
-cc               if (kintd.eq.1) rc=0.85*rs
-
-                            
-         
          xfv(1)=rs
          xfv(2)=cbe
          
+c     The prior is evaluated first: if the point is outside, it is
+c     rejected with no need of computing the (much slower) likelihood
+        call baryon_prior_penalty(pbar) 
+        call evalprior(r200n,rcn,rsn,cbn,tmassn,scrn,dA3n,cb0n,rben,
+     &    rjan,xmsn,pout1)
+
+        if (pout1.lt.-1.d29) then
+         eval=.false.
+         fml2=1.d30
+         plen=0.d0
+        else
+
 c  Screening radius for Einasto or Burkert profile 
          if (kmp.eq.11.or.kmp.eq.12) then
             xscCH=alimi
@@ -1462,190 +1401,28 @@ c  Screening radius for Einasto or Burkert profile
     ! &       tmassn, scrn, dA3n, cb0n,rben,rjan,xmsn,fml2, plen  
         
 
-        call vmaxlik(nfv,xfv,fml2)
-       
-        
-        Nrun=Nclust
+        call clusterlike(nfv,xfv,Nclust,nsingle,fml2)
 
 !********* add the BCG analysis ****************************************
-
-         if (Nclust.eq.1.and.kbcg.eq.1.and.kbdt.eq.1) then
-          rtbcg=20. !Max radius for the integration of the BCG integral
-          call vdplik(chibcg2)
-          fml2=fml2+chibcg2
-          
-         endif
-         if (nsingle.eq.1) then
-          fml2=fml2*Nclust
-          Nrun=1 !if nsingle=1 abort the cycle over Nrun different clusters
-         endif
-!        read all the files for 
- 9        format(a)
-          filename='data/datphys_'
-          dat='.dat'
-          do irun=2,Nrun
-           if(irun.lt.10) then
-            ARR1 = ''
-            WRITE(ARR1,"(I1)") irun
-
-            open (12, FILE=filename//ARR1//dat, STATUS='OLD')
-           else
-            ARR2 = ' '
-            WRITE(ARR2,"(I2)") irun
-            open (12, FILE=filename//arr2//dat, STATUS='OLD')
-           endif
-               read(12,9) line
-               read(12,9) line
-               j=0
-               j0=-1
-               dimin=1.e12
- 442           continue
-                
-                read(12,*,end=111) dkpc,vkms,evkms 
-                j=j+1
-                dpp(j)=dkpc/1.e3
-                vpp(j)=vkms
-                epp(j)=evkms
-                wpp(j)=1.0
-                
-                if (dpp(j).lt.dimin) then
-                 dimin=dpp(j)
-                 j0=j
-               endif
-               goto 442
- 111          continue
-            close(12)
-              npp=j
-              jgiu=0
-              do j=1,npp
-               if (dpp(j).ge.rlowinmpc.and.
-     &          dpp(j).le.rupinmpc) then
-                jgiu=jgiu+1
-                did(jgiu)=dpp(j)
-                viv(jgiu)=(vpp(j)-va)/(1.+va/clight)
-                eie(jgiu)=epp(j)
-                wiw(jgiu)=wpp(j)
-                if (did(jgiu).le.rlow) rlow=did(jgiu)
-                if (did(jgiu).ge.rup) rup=did(jgiu)
-               endif               
-              enddo
-              ngam=jgiu
-              
-             call vmaxSUM(nfv,xfv,fprova,did,viv,eie,wiw,ngam)
-             fml2=fml2+fprova 
-          enddo
-
-         plen=0.0d0
-         if (nlens.eq.1) then  
-          if (kmody.eq.1.and.kmp.ne.8) then !Chameleon modified gravity
-            plen=-Plens(r200n,rsn) 
-            if (naddlens.eq.1) plen = 0.0d0 !dlp do not resample twice!!
-            fml2=fml2 + Nclust*plen
-            
-            if (nlonly.eq.1) fml2= Nclust*plen
-          endif
-          !TO ADD BCG LENSING
-         !First attempt - only rs and r200
-         if (kmp.eq.17) then 
-            fml2=fml2-Nclust*Plens(r200n,rsn)
-            plen=-Plens(r200n,rsn)
-           if (nlonly.eq.1) then
-            fml2=-Nclust*Plens(r200n,rsn)
-           endif
-         endif
-          if(kmp.eq.8) then
-           if (naddlens.eq.0) then
-            call Likelens_bh(nplens,plen)
-           else
-            plen = 0.0d0 !dlp do not resample twice!!
-           endif
-           fml2=fml2+Nclust*plen
-           if (nlonly.eq.1) fml2=plen*Nclust
-          endif
-         endif
-c**************** compute the priors (flat prior) **********************   
-         !Baryons
-         call baryon_prior_penalty(pbar) 
-
-!MCMC WP 
-        r2toput = r200n
-        rstoput = rsn
-        if (kprmas.eq.1) then
-        !TEST LOG PRIOR M2, C2
-            h2z=h0**2*((1+za)**3*Omegam+Olam)
-            dlogm2t = dlog10(h2z*100/Grav*r200n**3)
-            dlogc2t = dlog10(r200n/rsn)
-            r2toput = dlogm2t
-            rstoput = dlogc2t
+        if (kbcg.eq.1.and.kbdt.eq.1) then
+         rtbcg=20. !Max radius for the integration of the BCG integral
+         call vdplik(chibcg2)
+         fml2=fml2+chibcg2
         endif
 
-       
-         if (ipriorGauss.ne.1) then
-          call priord(r2toput,rcn,rstoput,cbn,tmassn,scrn,dA3n,
-     &    cb0n,rben,rjan,xmsn,pout1)
-         else
-          call priorG(r2toput,rcn,rstoput,cbn,tmassn,scrn,dA3n,
-     &    cb0n,rben,rjan,xmsn,pout1) 
-         endif   
-        
+c     add the lensing (zero if it comes from an external file, since the
+c     points are already sampled from it)
+        call lenslike(plen)
+        fml2=fml2+Nclust*plen
+        if (nlonly.eq.1) fml2=Nclust*plen
+
+
          !acceptance criterium: we have two cases. One is the standard
-         !MCMC Metropolis-Hastings acceptance, the other is accepting every point
-         !if (is inside the kinematic prior)
-         !write(*,*) "before", r200n, rsn, noPrior
-         
+         !MCMC Metropolis-Hastings acceptance, the other is accepting
+         !every point inside the prior (only with a lensing file)
          if (noPrior.eq.1.and.ipriorGauss.ne.1) then
-         !In this case, write all the trials, just storing the kinematic likelihood as weight
-         !Do anyway a flat random search of the other parameters 
-            if (pout1.ne.0.0) then 
-             do while (pout1.ne.0.0)
-              
-              rctest = rcn
-              cbtest = cbn
-              cb0test = cb0n
-              tmasstest = tmassn
-              scrtest = scrn
-              dA3test = dA3n
-              rbtest = rben
-              rjtest= rjan
-              xmtest = xmsn
-              
-              
-              call tranmod(r200n,rctest,rsn,cbtest,tmasstest,scrtest,
-     &         dA3test,cb0test,rbtest,rjtest,xmtest,sigma,npar,nseed)
-              r200n = r200_f
-              rsn = rs_f
-              
-              r2toput = r200n
-              rstoput = rsn
-              if (kprmas.eq.1) then
-              !TEST LOG PRIOR M2, C2
-               h2z=h0**2*((1+za)**3*Omegam+Olam)
-               dlogm2t = dlog10(h2z*100/Grav*r200n**3)
-               dlogc2t = dlog10(r200n/rsn)
-               r2toput = dlogm2t
-               rstoput = dlogc2t
-              endif
-              !write(*,*) pout1, rctest, cbtest,cb0test
-              call priord(r2toput,rctest,rstoput,cbtest,tmasstest,
-     &    scrtest,dA3test,cb0test,rbtest,rjtest,xmtest,pout1)
-             enddo
-              rcn = rctest
-              cbn = cbtest
-              cb0n = cb0test
-              tmassn = tmasstest
-              scrn = scrtest
-              dA3n = dA3test
-              rben = rbtest
-              rjan = rjtest
-              xmsn = xmtest     
-             !write(*,*) "after", r200n, rsn
-             eval=.True. 
-            else
-             eval=.True.
-            endif
-           !fml2 = fml2 + pbar
-          else
-           !Normal acceptance 
+           eval=(pout1.eq.0.0)
+         else
            fml2 = fml2 - pout1 + pbar
            call acceptance(-fmlb,(-fml2),eval,nseed)
 c ======== Check =======================================================
@@ -1670,8 +1447,10 @@ c        endif
 c 987     format(3(f7.5,2x),f15.3,2x, f15.3)           
 c =================================================
          endif
+        endif !inside the prior
         
          itotal=itotal+1
+         nsteps=nsteps+1
             
          ! make sigma smaller if you are not finding a new point
          if (mod(itotal,500).eq.0) then
@@ -1697,15 +1476,27 @@ c =================================================
             write(*,*) 'r200,rc,rs,cbe,tmass,screen,A3,cbe0,rbeta,',
      &      'rjaf,xmstar, -log(Pmam), plen, -log(Lbcg)'
             write (*,418) r200n, rcn, rsn, cbn,
-     &       tmassn, scrn, dA3n, cb0n,rben,rjan,xmsn,fml2, dlp, chibcg2
+     &       tmassn,scrn,dA3n,cb0n,rben,rjan,xmsn,fml2-Nclust*plen,
+     &       dlp+Nclust*plen, chibcg2
            else
             write(*,*) 'r200,rc,rs,cbe,tmass,screen,A3,cbe0,rbeta,',
      &      'rjaf,xmstar, -log(Pmam), plen'
             write (*,428) r200n, rcn, rsn, cbn,
-     &       tmassn, scrn, dA3n, cb0n,rben,rjan,xmsn,fml2, dlp           
+     &       tmassn,scrn,dA3n,cb0n,rben,rjan,xmsn,fml2-Nclust*plen,
+     &       dlp+Nclust*plen
            endif     
           endif
           
+c  the chain leaves the current point: store it. The -log(P) does NOT
+c  include the lensing, which is in the last column (only if nlens=1)
+          if (fmlb.lt.1.d29) then
+           call writestate(iu60,r2t,rct,rsst,cbt,tmt,scrt,dA3t,cb0t,
+     &       rbt,rjat,xmst,fmlb-plent,mult,plent+dlpt)
+           if (kbary.eq.1) call writegas(iugas,rhgta,rsgnta,rhosta,
+     &       rstnta,rhg2ta,rsg2ta)
+          endif
+          mult=1
+
 c  trial accepted: update the temporary parameters *********************      
           r2t=r200n     
           rct=rcn
@@ -1718,33 +1509,25 @@ c  trial accepted: update the temporary parameters *********************
           dA3t = dA3n
           rjat=rjan
           xmst=xmsn
-          scprova=scrt
+          dlpt=dlp
+          plent=Nclust*plen
           
           !Baryons
           rhgta = rhgn
           rhosta  = rhosn
           rsgnta = rsgn 
           rstnta = rstn 
+          rhg2ta = rhg2n
+          rsg2ta = rsg2n
           
           fmlb = fml2
 c******************* write on the file *********************************          
-          if (kbcg.eq.1.or.kmp.eq.13) then
-           write(iu60,274) r2t,rct,rsst,cbt,tmt,scprova,dA3t,cb0t,rbt,
-     &      rjat,xmst,fml2+dlp,kani
-          else 
-            write(iu60,674) r2t,rct,rsst,cbt,tmt,scprova,dA3t,
-     &       cb0t,rbt,fml2+dlp,kani 
-          endif
-         
-c***************** Baryons ********************************************* 
-          if (kbary.eq.1) then
-           write(iugas,271) rhgta/1e13,rsgnta,rhosta/1e13,rstnta
-271        format(4(f15.5,2x))
-          endif
-c***********************************************************************              
-          if (fml2.lt.fmlmingrid) then
-                  plenmingrid=plen
-                  fmlmingrid=fml2
+
+c     best fit: kinematics + lensing, also when the latter is in a file
+          if (fml2+dlp.lt.cmin) then
+                  cmin=fml2+dlp
+                  plenmingrid=plent+dlpt
+                  fmlmingrid=fml2-plent
                   r200mingrid=r2t
                   rsmingrid=rsst
                   rcmingrid=rct
@@ -1752,7 +1535,13 @@ c***********************************************************************
                   cb0mingrid=cb0t
                   rbmingrid=rbt
 	  	          tmingrid=tmt
-                  smingrid=scprova
+                  smingrid=scrt
+                  rhgbest=rhgta
+                  rhosbest=rhosta
+                  rsgbest=rsgnta
+                  rstbest=rstnta
+        rhg2best=rhg2ta
+        rsg2best=rsg2ta
                   dAmingrid = dA3t
                   rjmingrid=rjat
                   xmmingrid=xmst
@@ -1768,13 +1557,26 @@ c***********************************************************************
                   enddo        
             endif
           
+         else
+c  trial rejected: one more step in the current point
+          mult=mult+1
          endif
-         
+
+
  428     format(11(f6.3,2x),f15.3,2x,f13.3)
  418     format(11(f6.3,2x),f15.3,2x,f10.3,2x,f10.3)
        enddo
        
-       write(*,*) icount, 'trials accepted'
+c     last point of the chain
+       if (fmlb.lt.1.d29) then
+        call writestate(iu60,r2t,rct,rsst,cbt,tmt,scrt,dA3t,cb0t,
+     &     rbt,rjat,xmst,fmlb-plent,mult,plent+dlpt)
+        if (kbary.eq.1) call writegas(iugas,rhgta,rsgnta,rhosta,
+     &     rstnta,rhg2ta,rsg2ta)
+       endif
+
+       write(*,*) icount, ' points accepted over ',nsteps,' steps'
+       write(*,*) 'acceptance rate: ',dfloat(icount)/max(nsteps,1)
        plenmin=plenmingrid
        fmlmin=fmlmingrid
        r200min=r200mingrid
@@ -1795,13 +1597,8 @@ c***********************************************************************
        rup=rupmin
        write(iu60,*) '.................................................'
        
-       if (kbcg.eq.1.or.kmp.eq.13) then
-           write(iu60,274) r200min,rcmin,rsmin,cbmin,tmmin,
-     &                scmin,dA3min,cb0min,rbmin,rjmin,xmmin,fmlmin,kani
-          else 
-           write(iu60,674) r200min,rcmin,rsmin,cbmin,tmmin,
-     &                scmin,dA3min,cb0min,rbmin,fmlmin,kani
-       endif
+       call writestate(iu60,r200min,rcmin,rsmin,cbmin,tmmin,scmin,
+     &    dA3min,cb0min,rbmin,rjmin,xmmin,fmlmin,0,0.d0)
        
        write(iu60,*) '.................................................'
       
@@ -1822,17 +1619,10 @@ c***********************************************************************
          f=fmlmin
        endif
        
-       if (kbcg.eq.1.or.kmp.eq.13) then
-           write(iu60,274) r200new,rcnew,rsnew,cbnew,tmassnew,scrnew,
-     &                 dA3new,cb0new,rbetanew,rjafnew,xmsnew,f,kani
-          else 
-           write(iu60,674) r200new,rcnew,rsnew,cbnew,tmassnew,scrnew,
-     &                 dA3new, cb0new,rbetanew,f,kani
-       endif       
+       call writestate(iu60,r200new,rcnew,rsnew,cbnew,tmassnew,scrnew,
+     &    dA3new,cb0new,rbetanew,rjafnew,xmsnew,f,0,0.d0)
        
 
- 674           format(10(f15.5,2x),i2)
- 274           format(12(f15.5,2x),i2)
 c    
 c
 c    if requested, it compute the likelihood on fixed values of the
@@ -1881,13 +1671,8 @@ c    ClusterGEN code
        write(*,fmt="(12(f13.5,2x))") r200,rc,rs,cbe,tmass,
      & screen,dA3,cbe0,rbeta,rjaf,xmstar,fml2
 
-          if (kbcg.eq.1.or.kmp.eq.13) then
-            write(iu60,274) r200,rc,rs,cbe,tmass,screen,dA3,cbe0,rbeta,
-     &          rjaf,xmstar,fml2,kani
-          else 
-            write(iu60,674) r200,rc,rs,cbe,tmass,screen,dA3,cbe0,rbeta,
-     &         fml2,kani
-          endif
+          call writestate(iu60,r200,rc,rs,cbe,tmass,screen,dA3,cbe0,
+     &       rbeta,rjaf,xmstar,fml2,1,0.d0)
        
           
            if (fml2.lt.fmlmingrid) then
@@ -1901,8 +1686,8 @@ c    ClusterGEN code
 	  	          tmingrid=tmass
                   smingrid=screen
                   dAmingrid = dA3  
-                  rjmingrid=rjat
-                  xmmingrid=xmst
+                  rjmingrid=rjaf
+                  xmmingrid=xmstar
                   xfn1best=rc
                   ngamin=nga
                   rlowmin=rlow
@@ -1936,13 +1721,8 @@ c    ClusterGEN code
        rlow=rlowmin
        rup=rupmin
        write(iu60,*) '.................................................'
-       if (kbcg.eq.1.or.kmp.eq.13) then
-           write(iu60,274) r200min,rcmin,rsmin,cbmin,tmmin,
-     &                scmin,dA3min,cb0min,rbmin,rjmin,xmmin,fmlmin,kani
-          else 
-           write(iu60,674) r200min,rcmin,rsmin,cbmin,tmmin,
-     &                scmin,dA3min,cb0min,rbmin,fmlmin,kani
-       endif
+       call writestate(iu60,r200min,rcmin,rsmin,cbmin,tmmin,scmin,
+     &    dA3min,cb0min,rbmin,rjmin,xmmin,fmlmin,0,0.d0)
        
 
        write(iu60,*) '.................................................'
@@ -1962,19 +1742,15 @@ c    ClusterGEN code
          xmsnew=xmmin
          f=fmlmin
        endif
-       if (kbcg.eq.1.or.kmp.eq.13) then
-           write(iu60,274) r200new,rcnew,rsnew,cbnew,tmassnew,scrnew,
-     &                 dA3new,cb0new,rbetanew,rjafnew,xmsnew,f,kani
-          else 
-           write(iu60,674) r200new,rcnew,rsnew,cbnew,tmassnew,scrnew,
-     &                 dA3new,cb0new,rbetanew,f,kani
-       endif  
+       call writestate(iu60,r200new,rcnew,rsnew,cbnew,tmassnew,scrnew,
+     &    dA3new,cb0new,rbetanew,rjafnew,xmsnew,f,0,0.d0)
       endif
       if (naddlens.eq.1) then
        close(82) !Close the lensing file if it was open
       endif
 ******************************** end MCMC run **************************        
       else if(nmcmc.eq.0) then
+      cmin=1.d20
       
        if (kmp.eq.13.or.kmp.eq.14.or.kmp.eq.17.or.kani.eq.8) then
         stop('ERORR: RG,BS,BP and mTotal_GC setups work only with mcmc')
@@ -2011,7 +1787,7 @@ cc      cmean=(cduffy+cgao)/2.
        cbe0=cb0new
        xfv(1)=rs
        xfv(2)=cbe
-       rc = 4 * rs
+       rc = 2 * rs
        tmass=tmassnew
        screen=scrnew
        dA3 = dA3new
@@ -2026,7 +1802,7 @@ cc      cmean=(cduffy+cgao)/2.
       
          if (kpro.eq.1.and.nr200.gt.1) then
           call test_bound(r200g,r2low,r2up)
-          kr200=-nr200/2
+         kr200=-nr200/2-1  ! incremented before use (label 727)
           deltr2m=dlog10(r2low/r200g)/(-nr200/2)
           deltr2p=dlog10(r2up/r200g)/(nr200/2)
          else
@@ -2068,7 +1844,7 @@ cc      cmean=(cduffy+cgao)/2.
 c***********************************************************************        
 c*********************************************************************** 
          if (kpro.eq.1.and.nhone.gt.1) then
-          if (kmp.ne.8.or.klin.ne.1) then 
+         if ((kmp.ne.8.and.kmp.ne.20).or.klin.ne.1) then
             
             call test_bound(screeg,scrlow,scrup)
             if (scrlow.le.0) then
@@ -2118,7 +1894,7 @@ c**********************************************************************
          deltars=dd/nrs
          nrs1=-nrs/2
          nrs2=nrs/2
-        if (kmp.eq.8) then !for beyond Horndeski gravity, shift towards large rs values
+        if (kmp.eq.8.and.nrs.ge.10) then !for beyond Horndeski gravity, shift towards large rs values
 	      nrs1=-nrs/2+4
           nrs2=nrs/2+4
         endif
@@ -2200,30 +1976,7 @@ c**********************************************************************
          nbs2=1
       endif
 c******************************************************************+      
-            if (nrc.ge.1) then
-         sigma(2)=0.5d0   !TEST
-         rcg=rcnew
-         dd=1.4*(500./nga)**(0.2)  ! this adjust the grid width to the number of galaxies
-         deltarc=dd/nrc
-         nrc1=-nrc/2
-         nrc2=nrc/2
-         if (kpro.eq.1.and.nrc.gt.1) then
-          call test_bound(rcg,rclow,rcup)
-          deltRcm=dlog10(rclow/rcg)/nrc1
-          deltRcp=dlog10(rcup/rcg)/nrc2
-         endif
-      else
-         sigma(2)=0.0d0
-         if (nrc.eq.-1) klfm=1
-         deltarc=0.
-         deltRcm=0.0
-         deltRcp=0.0
-         nrc1=1
-         nrc2=1
-      endif
-            
-      
-      if (nb2.ge.1.and.kani.gt.20) then
+      if (nb2.ge.1.and.(kani.gt.20.or.kani.eq.8)) then
 
          sigma(7)=0.9   !TEST
 	     if (nskip.eq.0) cbe0g=cb0new
@@ -2258,7 +2011,7 @@ c******************************************************************+
       if (njaf.ge.1.and.kxb.gt.0) then
 
          sigma(8)=0.5   
-	     if (nskip.eq.0) rjaf=rjafg
+         if (nskip.eq.0) rjafg=rjafnew
          dd=0.9*(500./nga)**(0.2)
          if (nres.eq.1) dd=0.4*(500./nga)**(0.2)
          if (nequ.eq.1) then
@@ -2286,7 +2039,7 @@ c******************************************************************+
       if (nxmas.ge.1.and.kxb.gt.0) then
 
          sigma(9)=0.2   
-	     if (nskip.eq.0) xmstar=xmstarg
+         if (nskip.eq.0) xmstarg=xmsnew
          dd=0.6*(500./nga)**(0.2)
          if (nres.eq.1) dd=0.4*(500./nga)**(0.2)
          if (nequ.eq.1) then
@@ -2317,7 +2070,7 @@ c******************************************************************+
         sigma(5)=0.9   
         if (nskip.eq.0) tmassg=tmassnew 
           
-        if(kmp.eq.8) then !case Beyond Horndeski
+        if(kmp.eq.8.or.kmp.eq.20) then !parameters which can be <0
            !in this case the grid is by default equally spaced
            if(tmassg.lt.1) then      
 	        deltam=14.4/ntmass
@@ -2367,16 +2120,47 @@ c******************************************************************+
       
       if (nskip.eq.0) r200g=r200new !use the optimization-found value
 
-                     
-      
-      
-      if (nr200.le.1.and.nrc.le.1.and.nrs.le.1.and.
-     &   nbs.le.1.and.ntmass.le.1.and.nhone.le.1.and.nb2.le.1.and.
-     &   njaf.le.1.and.nxmas.le.1) goto 891
+
+c     third MG parameter: linear spacing, as it can be negative
+      nA31=1
+      nA32=1
+      stA3m=0.d0
+      stA3p=0.d0
+      if (nA3.ge.1) then
+         if (nskip.eq.0) dA3g=dA3new
+         nA31=-nA3/2
+         nA32=nA3/2
+         stA3m=0.1d0
+         stA3p=0.1d0
+         if (kpro.eq.1.and.nA3.gt.1) then
+          call test_bound(dA3g,dA3low,dA3up)
+          stA3m=(dA3g-dA3low)/(nA3/2)
+          stA3p=(dA3up-dA3g)/(nA3/2)
+         endif
+      endif
+c     scale radius of the anisotropy profile: log spacing
+      nrb1=1
+      nrb2=1
+      strbm=0.d0
+      strbp=0.d0
+      if (nrbeta.ge.1) then
+         if (nskip.eq.0) rbetag=rbetanew
+         nrb1=-nrbeta/2
+         nrb2=nrbeta/2
+         strbm=0.1d0
+         strbp=0.1d0
+         if (kpro.eq.1.and.nrbeta.gt.1) then
+          call test_bound(rbetag,rbetalow,rbetaup)
+          strbm=dlog10(rbetag/rbetalow)/(nrbeta/2)
+          strbp=dlog10(rbetaup/rbetag)/(nrbeta/2)
+         endif
+      endif
+      nlonly=0
       
  727  continue
 
       kr200=kr200+1
+      r200=r200g
       if (nr200.ge.2) then
          r200=10.**(dlog10(r200g)+kr200*deltarv)
          if (kpro.eq.1) then
@@ -2401,9 +2185,15 @@ cc      cmean=(cduffy+cgao)/2.
       v200=10.*hz*r200
 
 c     Search on a grid
+      do ka3=nA31,nA32
+       dA3=dA3g+ka3*stA3p
+       if (ka3.lt.0) dA3=dA3g+ka3*stA3m
+      do krb=nrb1,nrb2
+       rbeta=rbetag*10.d0**(krb*strbp)
+       if (krb.lt.0) rbeta=rbetag*10.d0**(krb*strbm)
       do ms=ntm1,ntm2
 
-       if(kmp.ne.8) then 
+       if(kmp.ne.8.and.kmp.ne.20) then
           tmass=10**(dlog10(tmassg)+ms*deltam)                    
 
           if (kpro.eq.1.and.ntmass.gt.1) then
@@ -2443,7 +2233,7 @@ c        write(*,293) rc,r200/rc
        endif
        do nhc=nhone1,nhone2
         
-        if(kmp.ne.8.or.klin.ne.1) then
+        if((kmp.ne.8.and.kmp.ne.20).or.klin.ne.1) then
          screen=10.**(dlog10(screeg)+nhc*deltaSc)
                 
         
@@ -2576,99 +2366,10 @@ cc               if (kintd.eq.1) rc=0.85*rs
                xfv(1)=rs
                xfv(2)=cbe
 
-               call vmaxlik(nfv,xfv,fml)
-                             
-               nstar=0
-               Nrun=Nclust
-               if (nsingle.eq.1) then
-                fml=fml*Nclust
-   !if nsingle=1 abort the cycle over Nrun different clusters             
-                Nrun=1 
-              endif
-!        read all the files for joint likelihood computation 
- 901            format(a)
-              filename='data/datphys_'
-              dat='.dat'
-              do irun=2+nstar,Nrun+nstar
-               if(irun.lt.10) then
-                ARR1 = ''
-                WRITE(ARR1,"(I1)") irun
-                open (12, FILE=filename//arr1//dat, STATUS='OLD')
-               else
-                ARR2 = ' '
-                WRITE(ARR2,"(I2)") irun
-                open (12, FILE=filename//arr2//dat, STATUS='OLD')
-               endif
-               read(12,901) line
-               read(12,901) line
-               j=0
-               j0=-1
-               dimin=1.e12
- 404           continue
-                
-               read(12,*,end=171) dkpc,vkms,evkms 
-               j=j+1
-               dpp(j)=dkpc/1.e3
-               vpp(j)=vkms
-               epp(j)=evkms
-               wpp(j)=1.0
-                 
-               if (dpp(j).lt.dimin) then
-                dimin=dpp(j)
-                j0=j
-               endif
-               goto 404
- 171           continue
-               close(12)
-               npp=j
-               jgiu=0
-               do j=1,npp
-                if (dpp(j).ge.rlowinmpc.and.
-     &           dpp(j).le.rupinmpc) then
-                 jgiu=jgiu+1
-                 did(jgiu)=dpp(j)
-                 viv(jgiu)=(vpp(j)-va)/(1.+va/clight)
-                 eie(jgiu)=epp(j)
-                 wiw(jgiu)=wpp(j)
-                 if (did(jgiu).le.rlow) rlow=did(jgiu)
-                 if (did(jgiu).ge.rup) rup=did(jgiu)
-                endif
-               
-               enddo
-               ngam=jgiu
-              
-               call vmaxSUM(nfv,xfv,fprova,did,viv,eie,wiw,ngam)
-               fml=fml+fprova 
-              enddo
-   
-               
-            if (Nclust.eq.0) Nclust=1 !avoid problems in cluster number
-                
-            if (nlens.eq.1) then
-             if(kmody.eq.1.and.kmp.ne.8) then
-              fml=fml-Nclust*Plens(r200,rs)
-              if (nlonly.eq.1) fml=-Plens(r200,rs)*Nclust
-             endif
-             !TO ADD BCG LENSING
-             !First attempt - only rs and r200
-             if (kmp.eq.17) then 
-              fml2=fml2-Nclust*Plens(r200n,rsn)
-              plen=-Plens(r200n,rsn)
-              if (nlonly.eq.1) then
-               fml2=-Nclust*Plens(r200n,rsn)
-              endif
-             endif
-             if(kmp.eq.8) then
-              if (naddlens.eq.0) then
-               call Likelens_bh(nplens,plen)
-              else
-                plen = dlp
-              endif
-              fml=fml+Nclust*plen
-              if (nlonly.eq.1) fml=plen*Nclust
-             endif
-            endif
-            
+               call clusterlike(nfv,xfv,Nclust,nsingle,fml)
+               call lenslike(plen)
+               plent=Nclust*plen
+
             if (kbcg.eq.1.and.kbdt.eq.1) then
                 rtbcg=20. !Max radius for the integration of the BCG integral
                 call vdplik(chibcg2)
@@ -2681,23 +2382,13 @@ cc     as well, and one must scale the likelihood accordingly
 c     [Obsolete, since we select galaxies within a radial range in Mpc
 c      and not in units of r200 that may change]
 cc               fml=fml*float(ngaref)/float(nga)
-               scprova=screen
-c               if(kmp.eq.9.and.nhone.gt.0) scprova=screen/(1+screen)
+c     same columns as in the MCMC case
+            call writestate(iu60,r200,rc,rs,cbe,tmass,screen,dA3,cbe0,
+     &       rbeta,rjaf,xmstar,fml,1,plent)
 
-            if(kbcg.eq.1.or.kmp.eq.13) then
-            
-            write(iu60,173) r200,rc,rs,cbe,tmass,scprova,cbe0,rjaf,
-     &      xmstar,fml,kani
-           
-            else
-             write(iu60,673) r200,rc,rs,cbe,tmass,scprova,cbe0,fml,kani 
-            endif
-            
-            
- 673           format(8(f13.5,2x),i2)            
- 173           format(10(f13.5,2x),i2)            
-            
-               if (fml.lt.fmlmingrid) then
+               if (fml+plent.lt.cmin) then
+                  cmin=fml+plent
+                  plenmingrid=plent
                   fmlmingrid=fml
                   r200mingrid=r200
                   rsmingrid=rs
@@ -2706,6 +2397,8 @@ c               if(kmp.eq.9.and.nhone.gt.0) scprova=screen/(1+screen)
                   cb0mingrid=cbe0
 	  	          tmingrid=tmass
                   smingrid=screen
+                  dAmingrid=dA3
+                  rbmingrid=rbeta
                   rjmingrid=rjaf
                   xmmingrid=xmstar
                   xfn1best=rc
@@ -2725,12 +2418,15 @@ c               if(kmp.eq.9.and.nhone.gt.0) scprova=screen/(1+screen)
        enddo
        enddo !rjaffe!!
        enddo !xmstar!!
+      enddo !rbeta
+      enddo !dA3
       enddo
       if (kr200.lt.nr200/2) goto 727
       
       write(*,*) ' number of galaxies is ',nga
       
       fmlmin=fmlmingrid
+      plenmin=plenmingrid
       r200min=r200mingrid
       rsmin=rsmingrid
       rcmin=rcmingrid
@@ -2738,6 +2434,8 @@ c               if(kmp.eq.9.and.nhone.gt.0) scprova=screen/(1+screen)
       cb0min=cb0mingrid
       tmmin=tmingrid
       scmin=smingrid
+      dA3min=dAmingrid
+      rbmin=rbmingrid
       rjmin=rjmingrid
       xmmin=xmmingrid
       rc=xfn1best
@@ -2746,13 +2444,8 @@ c               if(kmp.eq.9.and.nhone.gt.0) scprova=screen/(1+screen)
       rup=rupmin
       write(iu60,*) '.................................................'
       
-      if(kbcg.eq.1.or.kmp.eq.13) then
-       write(iu60,173) r200min,rcmin,rsmin,cbmin,tmmin,
-     &                scmin,cb0min,rjmin,xmmin,fmlmin,kani
-      else
-       write(iu60,673) r200min,rcmin,rsmin,cbmin,tmmin,
-     &                scmin,cb0min,fmlmin,kani
-      endif
+       call writestate(iu60,r200min,rcmin,rsmin,cbmin,tmmin,scmin,
+     &    dA3min,cb0min,rbmin,rjmin,xmmin,fmlmin,0,0.d0)
       write(iu60,*) '.................................................'
       
       
@@ -2766,29 +2459,23 @@ c               if(kmp.eq.9.and.nhone.gt.0) scprova=screen/(1+screen)
          cbnew=cbmin
          cb0new=cb0min
          scrnew=scmin
+         dA3new=dA3min
+         rbetanew=rbmin
          rjafnew=rjmin
          xmsnew=xmmin
 	     tmassnew=tmmin
          fmlb=fmlmin
       endif
-      
 
-      
-      
-      if(kbcg.eq.1.or.kmp.eq.13) then
-       write(iu60,173) r200new,rcnew,rsnew,cbnew,
-     & tmassnew,scrnew,cb0new,rjafnew,xmsnew,fmlb,kani
-      else
-       if(kfs2.eq.0) then
-        write(iu60,673) r200new,rcnew,rsnew,cbnew,
-     &  tmassnew,scrnew,cb0new,fmlb,kani
-       else !this is for fs2 to save the likelihood of true r200
-         write(iu60,673) r200g,rcnew,rsnew,cbnew,
-     &  tmassnew,scrnew,cb0new,fml3,kani
-       endif
-      
+
+      if(kfs2.eq.0.or.kbcg.eq.1.or.kmp.eq.13) then
+       call writestate(iu60,r200new,rcnew,rsnew,cbnew,tmassnew,scrnew,
+     &    dA3new,cb0new,rbetanew,rjafnew,xmsnew,fmlb,0,0.d0)
+      else !this is for fs2 to save the likelihood of true r200
+       call writestate(iu60,r200g,rcnew,rsnew,cbnew,tmassnew,scrnew,
+     &    dA3new,cb0new,rbetanew,rjafnew,xmsnew,fml3,0,0.d0)
       endif
-      
+
       endif !END OF MCMC SAMPLING
       
       !if (kbary.eq.1) close(92)
@@ -2803,6 +2490,15 @@ c      write(*,*) 'time of execution: ', fine-astar
       rs=rsnew
       rc=rcnew
       cbe0=cb0new
+      rbeta=rbetanew
+      if (nmcmc.eq.1.and.nsame.eq.0) then
+       rhog1=rhgbest
+       rhost1=rhosbest
+       rsga1=rsgbest
+       rst1=rstbest
+       rhog2=rhg2best
+       rsga2=rsg2best
+      endif
       screen=scrnew
       tmass=tmassnew
       dA3 = dA3new
@@ -2820,6 +2516,10 @@ c      write(*,*) 'time of execution: ', fine-astar
      &  cbe0,rjaf,xmstar,f  
        write(11,290) r200,rc,r200/rc,rs,r200/rs,cbe,tmass,screen,dA3,
      &  cbe0,rjaf,xmstar,f        
+      endif
+      if (nlens.eq.1) then
+       write(*,'(a,f13.5)') '  -log(P) of lensing = ',plenmin
+       write(11,'(a,f13.5)') '  -log(P) of lensing = ',plenmin
       endif
  292  format(/' Best-fit from optimization ',
      &       /'   r_200    = ',f6.3,
@@ -2889,6 +2589,7 @@ c     output file of probs
       rs=rsmin
       cbe=cbmin
       cbe0=cb0min
+      rbeta=rbmin
       tmass=tmmin
       xmstar=xmmin
       rjaf=rjmin
@@ -2901,7 +2602,692 @@ c     output file of probs
       return
       end
 
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Move a parameter inside its limits.
+!> @details A value outside the limits (or not a number) is moved to
+!! the closest one, 1% of the range inside, and a warning is printed.
+!> @param[in,out] x REAL*8, value of the parameter
+!> @param[in] xlow REAL*8, lower limit
+!> @param[in] xup REAL*8, upper limit
+!> @param[in] name CHARACTER*(*), name of the parameter
+      subroutine inrange(x,xlow,xup,name)
+      implicit real*8 (a-h,o-z)
+      character*(*) name
+      if (x.ge.xlow.and.x.le.xup) return
+      write(*,*) 'Warning: best fit "',name,'" outside the prior range'
+      if (x.gt.xup) then
+         x=xup-0.01d0*(xup-xlow)
+      else
+         x=xlow+0.01d0*(xup-xlow)
+      endif
+      write(*,*) 'redefined at the closest limit: ',x
+      return
+      end
 
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Apply the relations between parameters which are not
+!! independent: `nrs=-1` (rs=rc), `nrs=-2` (rs from the c(M)
+!! relation, and rc=2*rs if `kfs2=1`), `nbeta=-1` (scale radius of
+!! the ML model equal to rs), `nrc=-1` (rc=rs, or the equivalent
+!! relation for mixed NFW/Hernquist profiles).
+!> @details The parameters are taken from the COMMON block
+!! `paramsoptS.i`.
+!> @param[in] r2x REAL*8, r200 [Mpc]
+!> @param[in,out] rcx REAL*8, scale radius of N(R) [Mpc]
+!> @param[in,out] rsx REAL*8, scale radius of M(r) [Mpc]
+!> @param[in,out] cbx REAL*8, anisotropy parameter cbe
+      subroutine tieparams(r2x,rcx,rsx,cbx)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      parameter (grav=4.302e-9)
+      include 'paramsoptS.i'
+
+c     Mass follows light
+      if (kmfl.eq.1) then
+         rsx=rcx
+      elseif (klcdm.eq.1) then
+c     concentration from c=c(M)
+         hz=h0*dsqrt(Omegam*(1.d0+za)**3+Olam)
+         rm200=100.d0*hz*hz/grav*r2x**3
+         rsx=r2x/(6.76d0*(rm200/1.d12)**(-0.098d0))
+c     Euclid mocks: Ha-line galaxies have rc = 2*rs
+         if (kfs2.eq.1) rcx=2.d0*rsx
+      endif
+c     a_ML forced = r_s
+      if (kaml.eq.1) cbx=rsx
+c     Light follows Mass (TLM)
+      if (klfm.eq.1) then
+         rcx=rsx  ! assume N(R) and M(r) chosen with same model
+         if (kmp.eq.1.and.knfit.eq.2) rcx=2.d0*rsx ! NFW M(r), Her N(R)
+         if (kmp.eq.2.and.knfit.eq.1) rcx=rsx/2.d0 ! Her M(r), NFW N(R)
+      endif
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MOD
+!> @brief Compute the screening radius `xscCH` for the chameleon
+!! models where it has to be found numerically: Burkert and Einasto
+!! (find_xsc()) and the multi-component model (ScreenGen()).
+!> @details It must be called each time that the parameters of the
+!! model change.
+      subroutine setscreen()
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      include 'paramsoptS.i'
+      if (kmp.eq.11.or.kmp.eq.12) then
+         xscCH=alimi
+         alimit=alimi
+         call find_xsc(xscCH,alimit)
+      elseif (kmp.eq.17) then
+         xlim=1.0e-3
+         xscCH=ScreenGen(xlim)
+      endif
+      return
+      end
+
+c***********************************************************************
+!> \ingroup WL
+!> @brief Convert the names of the columns of the lensing file in the
+!! codes used by readlens().
+!> @param[in] cols CHARACTER*(*), names separated by blanks or commas
+      subroutine lenscols(cols)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      character*(*) cols
+      character(len=12) :: anm(0:18),w
+      include 'paramsoptS.i'
+      data anm /'skip','r200','logM200','rs','logrs','gamma','A1',
+     &   'A2','xmstar','logxmstar','rjaffe','rhogas','rsgas',
+     &   'rhostar','rstar','rhogas2','rsgas2','-logP','logP'/
+
+      nlcol=0
+      i=1
+      n=len_trim(cols)
+      do while (i.le.n)
+         if (index(' ,'//char(9),cols(i:i)).gt.0) then
+            i=i+1
+            cycle
+         endif
+         j=i
+         do while (j.lt.n)
+            if (index(' ,'//char(9),cols(j+1:j+1)).gt.0) exit
+            j=j+1
+         enddo
+         w=cols(i:j)
+         if (w.eq.'A3') w='gamma'
+         kc=-1
+         do k=0,18
+            if (w.eq.anm(k)) kc=k
+         enddo
+         if (kc.lt.0) then
+            write(*,*) 'ERROR: unknown name in lensing_columns: ',w
+            write(*,*) 'Valid names: ',(trim(anm(k)),' ',k=0,18)
+            stop 'ERROR: unknown name in lensing_columns'
+         endif
+         nlcol=nlcol+1
+         if (nlcol.gt.20) stop 'ERROR: more than 20 lensing_columns'
+         klcol(nlcol)=kc
+         i=j+1
+      enddo
+      return
+      end
+
+c***********************************************************************
+!> \ingroup WL
+!> @brief Read one point from the file of the lensing chain.
+!> @details The meaning of the columns is given by the array `klcol`
+!! (option `lensing_columns` in the parameter file), with codes:
+!! 0 skip, 1 r200, 2 logM200, 3 rs, 4 logrs, 5 gamma (or A3), 6 A1,
+!! 7 A2, 8 xmstar, 9 logxmstar, 10 rjaffe, 11 rhogas, 12 rsgas,
+!! 13 rhostar, 14 rstar, 15 rhogas2, 16 rsgas2, 17 -logP, 18 logP.
+!>
+!> The parameters of the BCG scale radius and of the baryons
+!! (codes 10-16) must be the same in all the file: they are only
+!! compared with the values used in the kinematics.
+!> @param[in] iu INTEGER*4, unit of the file
+!> @param[out] dlp REAL*8, -log(P) of the lensing, 0 if it is not in
+!!   the file
+!> @param[out] ios INTEGER*4, negative at the end of the file
+      subroutine readlens(iu,dlp,ios)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      parameter (grav=4.302e-9)
+      character(len=400) :: line
+      character(len=10) :: anm(10:16)
+      dimension x(20),fix(10:16),ref(10:16)
+      logical first
+      save first,nl,fix
+      common /lensf/ vlens(6),ilens(6)
+      include 'paramsoptS.i'
+      data first /.true./, nl /0/
+      data anm /'rjaffe','rhogas','rsgas','rhostar','rstar',
+     &          'rhogas2','rsgas2'/
+
+      if (first) then
+         do k=1,6
+            ilens(k)=0
+         enddo
+      endif
+
+ 10   read(iu,'(a)',iostat=ios) line
+      if (ios.lt.0) return
+      nl=nl+1
+      if (len_trim(line).eq.0) goto 10
+      line=adjustl(line)
+      if (line(1:1).eq.'#'.or.line(1:1).eq.'!') goto 10
+
+      if (first) then
+c     number of columns: it must be the expected one
+         nc=0
+         do k=1,len_trim(line)
+            if (index(' ,'//char(9),line(k:k)).eq.0) then
+               if (k.eq.1) then
+                  nc=1
+               elseif (index(' ,'//char(9),line(k-1:k-1)).gt.0) then
+                  nc=nc+1
+               endif
+            endif
+         enddo
+         if (nc.ne.nlcol) then
+            write(*,*) 'ERROR: the lensing file has ',nc,' columns,',
+     &         ' instead of ',nlcol
+            write(*,*) 'Set their meaning with the option ',
+     &         'lensing_columns in the parameter file'
+            stop 'ERROR: wrong number of columns in the lensing file'
+         endif
+      endif
+
+      read(line,*,iostat=ios) (x(k),k=1,nlcol)
+      if (ios.ne.0) then
+         write(*,*) 'ERROR: lensing file, cannot read line ',nl
+         write(*,*) trim(line)
+         stop 'ERROR: wrong format of the lensing file'
+      endif
+
+      dlp=0.d0
+      do k=1,nlcol
+         kc=klcol(k)
+         select case (kc)
+          case (1)
+            call putlens(1,x(k))
+          case (2)
+            hz2=h0**2*((1.d0+za)**3*Omegam+Olam)
+            call putlens(1,(grav*10.d0**x(k)/(100.d0*hz2))**(1.d0/3))
+          case (3)
+            call putlens(2,x(k))
+          case (4)
+            call putlens(2,10.d0**x(k))
+          case (5)
+            call putlens(5,x(k))
+          case (6)
+            call putlens(3,x(k))
+          case (7)
+            call putlens(4,x(k))
+          case (8)
+            call putlens(6,x(k))
+          case (9)
+            call putlens(6,10.d0**x(k))
+          case (10:16)
+            if (first) then
+               ref(10)=rjafg
+               ref(11)=rho0gas/1.d13
+               ref(12)=rsgas
+               ref(13)=rhostar/1.d13
+               ref(14)=rstar
+               ref(15)=rho0gas2/1.d13
+               ref(16)=rsgas2
+               fix(kc)=x(k)
+               if (dabs(x(k)-ref(kc)).gt.1.d-3*dabs(ref(kc))) then
+                  write(*,*) 'WARNING: ',trim(anm(kc)),' is ',x(k),
+     &               ' in the lensing file, but ',ref(kc),
+     &               ' in the kinematics'
+               endif
+            elseif (dabs(x(k)-fix(kc)).gt.1.d-6*dabs(fix(kc))) then
+               write(*,*) 'ERROR: ',trim(anm(kc)),' changes along',
+     &            ' the lensing file (line ',nl,')'
+               stop 'ERROR: rjaffe, baryons must be fixed in lensing'
+            endif
+          case (17)
+            dlp=x(k)
+          case (18)
+            dlp=-x(k)
+         end select
+      enddo
+      first=.false.
+      return
+      end
+
+c***********************************************************************
+!> \ingroup WL
+!> @brief Store one parameter read by readlens().
+!> @param[in] k INTEGER*4, 1 r200, 2 rs, 3 A1, 4 A2, 5 A3, 6 xmstar
+!> @param[in] x REAL*8, value of the parameter
+      subroutine putlens(k,x)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      common /lensf/ vlens(6),ilens(6)
+      vlens(k)=x
+      ilens(k)=1
+      return
+      end
+
+c***********************************************************************
+!> \ingroup WL
+!> @brief Set the parameters which come from the lensing file to the
+!! last point read by readlens(). The others are not changed.
+!> @param[in,out] r2x REAL*8, r200 [Mpc]
+!> @param[in,out] rsx REAL*8, rs [Mpc]
+!> @param[in,out] tmx REAL*8, first MG parameter A1
+!> @param[in,out] scx REAL*8, second MG parameter A2
+!> @param[in,out] dAx REAL*8, third parameter A3
+!> @param[in,out] xmx REAL*8, mass-to-light ratio of the BCG
+      subroutine setlens(r2x,rsx,tmx,scx,dAx,xmx)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      common /lensf/ vlens(6),ilens(6)
+      if (ilens(1).eq.1) r2x=vlens(1)
+      if (ilens(2).eq.1) rsx=vlens(2)
+      if (ilens(3).eq.1) tmx=vlens(3)
+      if (ilens(4).eq.1) scx=vlens(4)
+      if (ilens(5).eq.1) dAx=vlens(5)
+      if (ilens(6).eq.1) xmx=vlens(6)
+      return
+      end
+
+c***********************************************************************
+!> \ingroup WL
+!> @brief Value of -log(L) of the lensing for one cluster, at the
+!! current parameters: Likelens_bh() for DHOST gravity, the
+!! bivariate Gaussian Plens() for the other models.
+!> @details It is zero if `nlens=0`, if the lensing is given as an
+!! external chain (`naddlens=1`), and for the Refracted Gravity and
+!! Boson Star models, which do not depend on r200 and rs.
+!> @param[out] plen REAL*8, -log(L)
+      subroutine lenslike(plen)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      include 'paramsoptS.i'
+      plen=0.d0
+      if (nlens.ne.1.or.naddlens.eq.1) return
+      if (kmp.eq.8) then
+         call Likelens_bh(10,plen)  !tangential shear profile, 10 bins
+      elseif (kmp.ne.13.and.kmp.ne.14) then
+         plen=-Plens(r200,rs)       !RG and BS do not depend on r200,rs
+      endif
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MAM
+!> @brief Radius \f$ r_{-2} \f$ where the logarithmic slope of the mass density
+!! is -2.
+!> @details It is the scale radius of the T, O, gT, gOM and BP
+!! anisotropy profiles, unless rbeta is free: rs for NFW, rs/2 for
+!! Hernquist, rs/(eim-1) for the b-NFW, 1.521*rs for Burkert,
+!! (2-A3)*rs for the gNFW models, sqrt(2)*rs for the isothermal
+!! profile. The mass model is given by `kmp`.
+!> @param[in] rsx REAL*8, scale radius of M(r) [Mpc]
+!> @param[in] dAx REAL*8, inner slope gamma of the gNFW models
+!> @return \f$ r_{-2} \f$ [Mpc]
+!> @par Example of usage
+!> \code{.f90}
+!>      kmp=10
+!>      write(*,*) rminus2(0.5d0,1.2d0)
+!> \endcode
+      double precision function rminus2(rsx,dAx)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      include 'paramsoptS.i'
+      select case (kmp)
+       case (2)            ! Hernquist
+         rminus2=0.5d0*rsx
+       case (9)            ! b-NFW (eim=2 NFW, 3 Hernquist)
+         rminus2=rsx/(eim-1.0d0)
+       case (4,11)         ! Burkert
+         rminus2=1.521d0*rsx
+       case (10,15,17,18)  ! gNFW
+         rminus2=(2.0d0-dAx)*rsx
+       case (16)           ! Isothermal
+         rminus2=dsqrt(2.0d0)*rsx
+       case default        ! NFW or other mass profiles
+         rminus2=rsx
+      end select
+      if (rminus2.lt.0) rminus2=1.d-4  !avoid unphysical values
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Write one point in the output file of the likelihood: the
+!! parameters, -log(P) (kinematics and priors), the multiplicity
+!! and, if `nlens=1`, -log(P) of the lensing.
+!> @details If rbeta is not free, the value of \f$ r_{-2} \f$ used in the
+!! anisotropy profile is written.
+!> @param[in] iu INTEGER*4, unit of the output file
+!> @param[in] r2x REAL*8, r200 [Mpc]
+!> @param[in] rcx REAL*8, scale radius of N(R) [Mpc]
+!> @param[in] rsx REAL*8, scale radius of M(r) [Mpc]
+!> @param[in] cbx REAL*8, anisotropy parameter cbe
+!> @param[in] tmx REAL*8, first MG parameter A1
+!> @param[in] scx REAL*8, second MG parameter A2
+!> @param[in] dAx REAL*8, third parameter A3
+!> @param[in] cb0x REAL*8, second anisotropy parameter cbe0
+!> @param[in] rbx REAL*8, scale radius of the anisotropy rbeta [Mpc]
+!> @param[in] rjx REAL*8, Jaffe radius of the BCG [Mpc]
+!> @param[in] xmx REAL*8, mass-to-light ratio of the BCG
+!> @param[in] fx REAL*8, -log(P) of kinematics and priors
+!> @param[in] mult INTEGER*4, multiplicity; 0 for the lines of the
+!!   best fit, where it is not written
+!> @param[in] plx REAL*8, -log(P) of the lensing
+      subroutine writestate(iu,r2x,rcx,rsx,cbx,tmx,scx,dAx,cb0x,rbx,
+     &   rjx,xmx,fx,mult,plx)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      include 'paramsoptS.i'
+
+      rbp=rbx
+      if (kani.eq.4.or.kani.eq.5.or.(ifreeBeta.eq.0.and.
+     &   (kani.eq.41.or.kani.eq.21.or.kani.eq.8))) 
+     &   rbp=rminus2(rsx,dAx)
+      nm=min(mult,1)
+      npl=nm*nlens
+c     points with zero likelihood have -log(P)=1.d30: fit in the format
+      fxp=min(fx,9.9d7)
+      plp=min(plx,9.9d7)
+      if (kbcg.eq.1.or.kmp.eq.13) then
+         write(iu,274) r2x,rcx,rsx,cbx,tmx,scx,dAx,cb0x,rbp,rjx,xmx,fxp,
+     &     (mult,ii=1,nm),(plp,ii=1,npl)
+      else
+         write(iu,674) r2x,rcx,rsx,cbx,tmx,scx,dAx,cb0x,rbp,fxp,
+     &     (mult,ii=1,nm),(plp,ii=1,npl)
+      endif
+ 674  format(10(f15.5,2x),i10,2x,f15.5)
+ 274  format(12(f15.5,2x),i10,2x,f15.5)
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MOD
+!> @brief Physical viability of a NFW cluster in DHOST gravity
+!! (`kmp=8`).
+!> @details The point is accepted if, for each radius between 0.01
+!! and 40 Mpc, both the dynamical mass \f$ m(x)+\frac{Y_1}{4}\,x^2\,\frac{1-x}{(1+x)^3} \f$, where \f$ m(x)=\ln(1+x)-x/(1+x) \f$, and the
+!! lensing surface density fmg() are positive, with \f$ x=r/r_s \f$. As both are
+!! linear in the couplings, the coefficients are tabulated at the
+!! first call.
+!> @param[in] rsx REAL*8, scale radius rs [Mpc]
+!> @param[in] y1 REAL*8, first coupling Y1
+!> @param[in] y2 REAL*8, second coupling Y2
+!> @param[out] iok INTEGER*4, 1 if the point is viable, 0 otherwise
+!> @par Example of usage
+!> \code{.f90}
+!>      call dhostcheck(0.5d0,0.1d0,0.2d0,iok)
+!>      write(*,*) iok
+!> \endcode
+      subroutine dhostcheck(rsx,y1,y2,iok)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      parameter (nx=600,xmn=1.d-3,xmx=1.d4)
+      dimension xg(nx),am0(nx),am1(nx),f0(nx),f1(nx),f2(nx)
+      logical first
+      save first,xg,am0,am1,f0,f1,f2
+      data first /.true./
+
+      if (first) then
+         do i=1,nx
+            x=xmn*(xmx/xmn)**(dfloat(i-1)/dfloat(nx-1))
+c     fmg is numerically 0/0 too close to x=1
+            if (dabs(x-1.d0).lt.0.01d0) x=1.01d0
+            xg(i)=x
+            am0(i)=dlog(1.d0+x)-x/(1.d0+x)
+            am1(i)=0.25d0*x*x*(1.d0-x)/(1.d0+x)**3
+            f0(i)=fmg(x,0.d0,0.d0)
+            f1(i)=fmg(x,1.d0,0.d0)-f0(i)
+            f2(i)=fmg(x,0.d0,1.d0)-f0(i)
+         enddo
+         first=.false.
+      endif
+
+      iok=0
+      xlo=0.01d0/rsx
+      xhi=40.d0/rsx
+      do i=1,nx
+         if (xg(i).ge.xlo.and.xg(i).le.xhi) then
+            if (am0(i)+y1*am1(i).lt.0.d0) return
+            if (f0(i)+y1*f1(i)+y2*f2(i).lt.0.d0) return
+         endif
+      enddo
+      iok=1
+      return
+      end
+
+
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Logarithm of the prior probability of a point, for flat
+!! (priord()) or Gaussian (priorG()) priors.
+!> @details It accounts for: limits in log10(M200), log10(c200) if
+!! `kprmas=1` (LogMCPrior); parameters tied to other ones, which
+!! have no prior of their own; physical viability in DHOST gravity
+!! (dhostcheck()); Jacobians for the variables where the random walk
+!! is not linear. Flat priors in r200 and rs are uniform in the
+!! logarithm if `kLogScl=1` (LogScalePrior), uniform in the
+!! parameters if `kLogScl=0`. Gaussian priors always refer to the
+!! parameters themselves.
+!> @param[in] r2x REAL*8, r200 [Mpc]
+!> @param[in] rcx REAL*8, scale radius of N(R) [Mpc]
+!> @param[in] rsx REAL*8, scale radius of M(r) [Mpc]
+!> @param[in] cbx REAL*8, anisotropy parameter cbe
+!> @param[in] tmx REAL*8, first MG parameter A1
+!> @param[in] scx REAL*8, second MG parameter A2
+!> @param[in] dAx REAL*8, third parameter A3
+!> @param[in] cb0x REAL*8, cbe0
+!> @param[in] rbx REAL*8, rbeta [Mpc]
+!> @param[in] rjx REAL*8, Jaffe radius of the BCG [Mpc]
+!> @param[in] xmx REAL*8, mass-to-light ratio of the BCG
+!> @param[out] pout REAL*8, log(prior); a very large negative number
+!!   (or -infinity) if the point is excluded
+      subroutine evalprior(r2x,rcx,rsx,cbx,tmx,scx,dAx,cb0x,rbx,
+     &   rjx,xmx,pout)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      parameter (grav=4.302e-9)
+      logical tiedrs
+      include 'paramsoptS.i'
+
+      tiedrs=(kmfl.eq.1.or.klcdm.eq.1)
+      r2p=r2x
+      rcp=rcx
+      rsp=rsx
+      cbp=cbx
+      if (kprmas.eq.1) then
+c     limits in log10(M200) and log10(c200)
+         h2z=h0**2*((1.d0+za)**3*Omegam+Olam)
+         r2p=dlog10(h2z*100.d0/grav*r2x**3)
+         rsp=dlog10(r2x/rsx)
+      endif
+      if (tiedrs) rsp=0.5d0*(rslow+rsup)
+      if (klfm.eq.1.or.nrc.eq.-2.or.(klcdm.eq.1.and.kfs2.eq.1)) 
+     &   rcp=0.5d0*(rclow+rcup)
+      if (kaml.eq.1) cbp=0.5d0*(blow+bup)
+
+      if (ipriorGauss.ne.1) then
+         call priord(r2p,rcp,rsp,cbp,tmx,scx,dAx,cb0x,rbx,rjx,xmx,pout)
+      else
+         call priorG(r2p,rcp,rsp,cbp,tmx,scx,dAx,cb0x,rbx,rjx,xmx,pout)
+      endif
+
+c     DHOST: dynamical mass and lensing surface density must be positive
+      if (kmp.eq.8.and.pout.gt.-1.d29) then
+         call dhostcheck(rsx,tmx,scx,iok)
+         if (iok.eq.0) then
+            pout=-1.d30
+            return
+         endif
+      endif
+
+c     gNFW models: only physical values of gamma, if it is free
+      if ((kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17.or.kmp.eq.18).and.
+     &    ipar(10).ne.0.and.(dAx.le.0.d0.or.dAx.ge.2.d0)) then
+         pout=-1.d30
+         return
+      endif
+
+c     The random walk is in ln(r200), ln(rs) (see tranmod), equivalent to
+c     flat priors in these variables, or in log(M200), log(c200). If the
+c     prior is defined for r200, rs themselves, add the Jacobian.
+      if (kprmas.ne.1.and.naddlens.eq.0.and.
+     &    (ipriorGauss.eq.1.or.kLogScl.eq.0)) then
+         if (ipar(1).ne.0) pout=pout+dlog(r2x)
+         if (ipar(3).ne.0.and..not.tiedrs) pout=pout+dlog(rsx)
+      endif
+
+c     Gaussian priors are defined in the parameter itself and not in its
+c     log: add the Jacobian for all the parameters where the random walk
+c     (tranmod) is not linear
+      if (ipriorGauss.eq.1) then
+         if (ipar(2).ne.0.and.klfm.ne.1.and.nrc.ne.-2.and.
+     &    .not.(klcdm.eq.1.and.kfs2.eq.1)) pout=pout+dlog(rcx)
+         if (ipar(4).ne.0.and.kaml.ne.1.and.ipriorBeta.ne.1)
+     &    pout=pout+dlog(cbx)
+         if (ipar(7).ne.0.and.ipriorBeta0.ne.1) pout=pout+dlog(cb0x)
+         if (ipar(8).ne.0) pout=pout+dlog(rjx)
+         if (ipar(9).ne.0.and.kxmfile.ne.1) pout=pout+dlog(xmx)
+         if (ipar(11).ne.0) pout=pout+dlog(rbx)
+c     chameleon: walk in 1-exp(-0.1*phi) or log10(phi), and in Q/(1+Q)
+         if (kmody.eq.1.and.ipar(5).ne.0) then
+            if (nhone.gt.0.or.nLogP.eq.1) then
+               pout=pout+0.1d0*tmx
+            else
+               pout=pout+dlog(tmx)
+            endif
+         endif
+         if ((kmody.eq.1.or.kmp.eq.17).and.ipar(6).ne.0)
+     &    pout=pout+2.0d0*dlog(1.0d0+scx)
+c     Boson star: the walk is in ln(A2), ln(A3)
+         if (kmp.eq.14.and.ipar(6).ne.0.and.scx.gt.0.d0)
+     &    pout=pout+dlog(scx)
+         if (kmp.eq.14.and.ipar(10).ne.0.and.dAx.gt.0.d0)
+     &    pout=pout+dlog(dAx)
+      endif
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Value of -log(L) of the kinematics summed over `Nclust`
+!! clusters.
+!> @details The first one is the main data-set (vmaxlik()); the
+!! others are read from `data/datphys_N.dat`, with N=2,3,..., and
+!! evaluated by vmaxSUM(), each one with its own mean velocity and
+!! radial range.
+!> @param[in] nfv INTEGER*4, dimension of xfv (2)
+!> @param[in] xfv REAL*8, array with the values of rs and cbe
+!> @param[in] Nclust INTEGER*4, number of clusters
+!> @param[in] nsingle INTEGER*4, if 1 the main data-set is counted
+!!   Nclust times
+!> @param[out] f REAL*8, total -log(L)
+      subroutine clusterlike(nfv,xfv,Nclust,nsingle,f)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      parameter (iga=25000,clight=2.99792458d5)
+      dimension xfv(nfv)
+      dimension dpp(iga),vpp(iga),epp(iga),wpp(iga)
+      character(len=80) :: fname
+      allocatable did(:,:),viv(:,:),eie(:,:),wiw(:,:),
+     &     ngam(:),rlo(:),rhi(:)
+      save did,viv,eie,wiw,ngam,rlo,rhi,nread
+      data nread /0/
+      include 'paramsoptS.i'
+
+      call vmaxlik(nfv,xfv,f)
+      if (Nclust.le.1) return
+      if (nsingle.eq.1) then
+         f=f*Nclust
+         return
+      endif
+
+c     the data-sets are read only once, at the first call
+      if (nread.ne.Nclust) then
+         if (allocated(did)) deallocate(did,viv,eie,wiw,ngam,rlo,rhi)
+         allocate(did(iga,2:Nclust),viv(iga,2:Nclust),
+     &      eie(iga,2:Nclust),wiw(iga,2:Nclust),ngam(2:Nclust),
+     &      rlo(2:Nclust),rhi(2:Nclust))
+         do irun=2,Nclust
+            write(fname,'(a,i0,a)') 'data/datphys_',irun,'.dat'
+            call read_phase_space_file(trim(fname),nweigh,dpp,vpp,epp,
+     &         wpp,npp)
+            ng=0
+            rlo(irun)=1.d10
+            rhi(irun)=-1.d10
+c     each cluster has its own mean velocity and radial range
+            if (npp.gt.0) call robusti(vpp,npp,1,vai,svi)
+            do j=1,npp
+               if (dpp(j).ge.rlowin.and.dpp(j).le.rupin.and.
+     &             dpp(j).gt.0.d0) then
+                  ng=ng+1
+                  did(ng,irun)=dpp(j)
+                  viv(ng,irun)=(vpp(j)-vai)/(1.d0+vai/clight)
+                  eie(ng,irun)=epp(j)
+                  wiw(ng,irun)=wpp(j)
+                  rlo(irun)=min(rlo(irun),dpp(j))
+                  rhi(irun)=max(rhi(irun),dpp(j))
+               endif
+            enddo
+            ngam(irun)=ng
+            write(*,*) 'Cluster ',irun,': ',ng,' galaxies from ',
+     &         trim(fname)
+            if (ng.lt.2) stop 'ERROR: less than 2 galaxies in the fit'
+         enddo
+         nread=Nclust
+      endif
+
+      rlow1=rlow
+      rup1=rup
+      do irun=2,Nclust
+         rlow=rlo(irun)
+         rup=rhi(irun)
+         call vmaxSUM(nfv,xfv,fi,did(1,irun),viv(1,irun),wiw(1,irun),
+     &      eie(1,irun),ngam(irun))
+         f=f+fi
+      enddo
+      rlow=rlow1
+      rup=rup1
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Width of the range of a parameter, used to set the step of
+!! the random walk: logarithmic if both limits are positive, linear
+!! otherwise.
+!> @param[in] up REAL*8, upper limit
+!> @param[in] xlow REAL*8, lower limit
+!> @return width of the range, in natural logarithm if both limits
+!!   are positive
+      double precision function span(up,xlow)
+      implicit real*8 (a-h,o-z)
+      if (xlow.gt.0.d0.and.up.gt.0.d0) then
+         span=dlog(up)-dlog(xlow)
+      else
+         span=up-xlow
+      endif
+      return
+      end
+
+
+!> \ingroup MCMC
+!> @brief Lognormal prior on the parameters of gas and galaxies
+!! `rhog1, rsga1, rhost1, rst1`, centered on `rho0gas, rsgas,
+!! rhostar, rstar` with uncertainties `srhoga, srsga, srhost,
+!! srstar`.
+!> @details Parameters with zero uncertainty do not contribute;
+!! additive constants are omitted.
+!> @param[out] pbar REAL*8, -log(prior)
       subroutine baryon_prior_penalty(pbar)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -2928,6 +3314,19 @@ c     output file of probs
         pbar   = pbar + 0.5d0*z*z
        endif
 
+       if (kalpha.eq.2) then
+        if (rho0gas2.gt.0.d0.and.srhoga2.gt.0.d0) then
+         siglog = dsqrt(dlog(1.d0 + (srhoga2/rho0gas2)**2))
+         z      = (dlog(max(rhog2,eps)) - dlog(rho0gas2))/siglog
+         pbar   = pbar + 0.5d0*z*z
+        endif
+        if (rsgas2.gt.0.d0.and.srsga2.gt.0.d0) then
+         siglog = dsqrt(dlog(1.d0 + (srsga2/rsgas2)**2))
+         z      = (dlog(max(rsga2,eps)) - dlog(rsgas2))/siglog
+         pbar   = pbar + 0.5d0*z*z
+        endif
+       endif
+
        if (rhostar.gt.0.d0.and.srhost.gt.0.d0) then
         siglog = dsqrt(dlog(1.d0 + (srhost/rhostar)**2))
         mu0    = dlog(rhostar)
@@ -2945,39 +3344,37 @@ c     output file of probs
 
 
 !=======================================================================
-!> @brief Propose new baryonic parameters using a random walk in log-space
-!!
-!> @details
-!> This routine performs a symmetric Gaussian random walk in logarithmic
-!> space for the baryonic nuisance parameters:
-!>  - gas density normalization (rhog1)
-!>  - gas scale radius (rsga1)
-!>  - stellar density normalization (rhost1)
-!>  - stellar scale radius (rst1)
-!>
-!> The proposal has the form:
-!>   log(x_new) = log(x_old) + N(0, s_rw)
-!> ensuring strict positivity of all parameters after exponentiation.
-!>
-!> This proposal is appropriate when the prior on the baryonic parameters
-!> is defined in log-space (i.e. lognormal prior). If the prior is Gaussian
-!> in linear space, this routine may lead to large prior penalties and low
-!> acceptance rates.
-!>
-!> The proposed values are written directly to the global baryonic state
-!> variables defined in 'paramsoptS.i'.
-!>
-!> @param[in,out] nseed Random number generator seed (must be updated externally)
-!> @param[in]     s_rw  Standard deviation of the Gaussian step in log-space
-!>
-!> @note
-!> Typical values for s_rw are in the range 0.01–0.10. Larger values may
-!> cause runaway behaviour due to multiplicative jumps.
-!>
-!> @warning
-!> This routine assumes that the current baryonic parameters are strictly
-!> positive. A small numerical floor (eps) is enforced to avoid log(0).
 !=======================================================================
+!> \ingroup MCMC
+!> @brief Propose new baryonic parameters with a random walk in
+!! log-space.
+!> @details Performs a symmetric Gaussian random walk in logarithmic
+!! space for the baryonic nuisance parameters:
+!> - gas density normalization (rhog1)
+!> - gas scale radius (rsga1)
+!> - stellar density normalization (rhost1)
+!> - stellar scale radius (rst1)
+!>
+!> The proposal has the form: log(x_new) = log(x_old) + N(0, s_rw)
+!! ensuring strict positivity of all parameters after
+!! exponentiation.
+!>
+!> This proposal is appropriate when the prior on the baryonic
+!! parameters is defined in log-space (i.e. lognormal prior). If the
+!! prior is Gaussian in linear space, this routine may lead to large
+!! prior penalties and low acceptance rates.
+!>
+!> The proposed values are written directly to the global baryonic
+!! state variables defined in `paramsoptS.i`.
+!> @param[in,out] nseed Random number generator seed (must be
+!!   updated externally)
+!> @param[in] s_rw Standard deviation of the Gaussian step in
+!!   log-space
+!> @note Typical values for s_rw are in the range 0.01–0.10. Larger
+!!   values may cause runaway behaviour due to multiplicative jumps.
+!> @warning This routine assumes that the current baryonic
+!!   parameters are strictly positive. A small numerical floor (eps)
+!!   is enforced to avoid log(0).
         subroutine propose_baryons_rw_log(nseed, s_rw)
           implicit real*8 (a-h,o-z)
           implicit integer*4 (i-n)
@@ -3017,40 +3414,41 @@ c     output file of probs
 
 
 !=======================================================================
-!> @brief Propose new baryonic parameters using a random walk in linear space
-!!
-!> @details
-!> This routine performs a Gaussian random walk directly in linear space
-!> for the baryonic nuisance parameters:
-!>  - gas density normalization (rhog1)
-!>  - gas scale radius (rsga1)
-!>  - stellar density normalization (rhost1)
-!>  - stellar scale radius (rst1)
-!>
-!> The step size is expressed in units of the corresponding observational
-!> uncertainty (sigma), i.e.:
-!>   x_new = x_old + N(0, s_abs * sigma_x)
-!>
-!> Positivity is enforced by reflecting negative proposals using abs(x)
-!> and applying a small numerical floor.
-!>
-!> This proposal is particularly suitable when the prior on the baryonic
-!> parameters is Gaussian in linear space.
-!>
-!> The proposed values are written directly to the global baryonic state
-!> variables defined in 'paramsoptS.i'.
-!>
-!> @param[in,out] nseed Random number generator seed (must be updated externally)
-!> @param[in]     s_abs Step size in units of the prior standard deviation
-!!
-!> @note
-!> Typical values for s_abs are in the range 0.1–1.0, corresponding to
-!> 0.1–1 sigma jumps.
-!>
-!> @warning
-!> The reflection via abs(x) slightly distorts the proposal near zero.
-!> This effect is negligible when the probability mass is far from zero.
 !=======================================================================
+!> \ingroup MCMC
+!> @brief Propose new baryonic parameters with a random walk in
+!! linear space.
+!> @details Performs a Gaussian random walk directly in linear space
+!! for the baryonic nuisance parameters:
+!> - gas density normalization (rhog1)
+!> - gas scale radius (rsga1)
+!> - stellar density normalization (rhost1)
+!> - stellar scale radius (rst1)
+!>
+!> The step size is expressed in units of the corresponding
+!! observational uncertainty (sigma), i.e.: x_new = x_old + N(0,
+!! s_abs * sigma_x)
+!>
+!> Positivity is enforced by reflecting negative proposals using
+!! abs(x) and applying a small numerical floor.
+!>
+!> This proposal is particularly suitable when the prior on the
+!! baryonic parameters is Gaussian in linear space.
+!>
+!> The proposed values are returned in the arguments.
+!> @param[in,out] rhgn gas density normalization
+!> @param[in,out] rhosn stellar density normalization
+!> @param[in,out] rsgn gas scale radius [Mpc]
+!> @param[in,out] rstn stellar scale radius [Mpc]
+!> @param[in,out] nseed Random number generator seed (must be
+!!   updated externally)
+!> @param[in] s_abs Step size in units of the prior standard
+!!   deviation
+!> @note Typical values for s_abs are in the range 0.1–1.0,
+!!   corresponding to 0.1–1 sigma jumps.
+!> @warning The reflection via abs(x) slightly distorts the proposal
+!!   near zero. This effect is negligible when the probability mass
+!!   is far from zero.
         subroutine propose_baryons_rw_lin(rhgn, rhosn,rsgn,rstn,
      &           nseed, s_abs)
           implicit real*8 (a-h,o-z)
@@ -3099,6 +3497,10 @@ C     |                                                        |
 C     |         X     --SORTED ARRAY                           |
 C     |________________________________________________________|
 C      From napack of Netlib
+!> \ingroup UTIL
+!> @brief Sort an array in increasing order (from NAPACK, Netlib).
+!> @param[in,out] X REAL*8 array(N), values to sort
+!> @param[in] N INTEGER*4, number of elements
       SUBROUTINE SORTP(X,N)
       real*8 X(N),Y(N),S,T
       INTEGER I,J,K,L,M,N
@@ -3161,6 +3563,11 @@ C      From napack of Netlib
       GOTO 40
       END
 c----------------------------------------------------------------------------- 
+!> \ingroup UTIL
+!> @brief Midmean (25% trimmed mean) of a set of ordered values.
+!> @param[in] XDATA REAL*8 array(N), ordered values
+!> @param[in] N INTEGER*4, number of elements
+!> @param[out] XMID REAL*8, midmean
         SUBROUTINE XMIDMEAN(XDATA,N,XMID)
 c----------------------------------------------------------------------------- 
  
@@ -3200,6 +3607,19 @@ c
 c     Subroutine for the computation of mean velocity,
 c     velocity dispersion and r200 (in Mpc, h=0.7)
 c
+!> \ingroup UTIL
+!> @brief Mean velocity and velocity dispersion of a sample of
+!! galaxies, with a rough estimate of the virial radius.
+!> @param[in] d REAL*8 array(n), projected distances
+!> @param[in] v REAL*8 array(n), rest-frame velocities [km/s]
+!> @param[in] n INTEGER*4, number of galaxies
+!> @param[in,out] va REAL*8, mean velocity [km/s]
+!> @param[out] sv REAL*8, velocity dispersion [km/s]
+!> @param[out] rv REAL*8, virial radius estimate [Mpc]
+!> @param[out] eva REAL*8, error on va
+!> @param[out] esv REAL*8, error on sv
+!> @param[in] jack INTEGER*4, if 1 the errors are computed with the
+!!   jackknife
       subroutine kine(d,v,n,va,sv,rv,eva,esv,jack)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -3259,6 +3679,15 @@ c
 c
 c
       
+!> \ingroup UTIL
+!> @brief Robust estimates of the central location and scale of a
+!! distribution, following Beers, Flynn & Gebhardt (1990).
+!> @param[in] xin REAL*8 array(n), data
+!> @param[in] n INTEGER*4, number of data (max 20000)
+!> @param[in] ibwt INTEGER*4, estimator of the scale: 0 gapper, 1
+!!   biweight
+!> @param[out] c REAL*8, central location
+!> @param[out] s REAL*8, scale (velocity dispersion)
       subroutine robusti(xin,n,ibwt,c,s)
 
 C     Routine that uses robust techniques to estimate the central location C
@@ -3268,7 +3697,7 @@ C     Based on the work of Beers, Flynn and Gebhardt, AJ 100, 32, 1990.
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
 
-      parameter (pi=3.1415926535897932,nmax=20000)
+      parameter (pi=3.1415926535897932,nmax=25000)
 
       dimension xin(n),x(nmax),xred(nmax)
 
@@ -3369,33 +3798,31 @@ C     ... and use a gapper algorithm otherwise
 
 c
 c     N(R) - projected NFW; use eq. (41), (42) in Lokas & Mamon (2001)
-!>   \ingroup MAM
+!> \ingroup MAM
+!> @brief Surface number density profile N(R) for a projected NFW
+!! model.
+!> @details Computes the projected number density profile for a NFW
+!! model which is used to calculate the radial velocity dispersion
+!! profile (VDP). It is based on eq. (41) and (42) of Lokas & Mamon
+!! (2001). It requires the inclusion of the external file
+!! `paramsoptS.i` and the values of the number density scale radius
+!! rc and of the virial radius of the mass model, r200. Note that
+!! the normalization is not considered as it simplifies in the
+!! equation of the VDP.
+!> @param[in] tt (projected) radial distance at which the profile is
+!!   computed, in unit of Mpc.
+!> @return surface number density N(R), not normalized
+!> @par Example of usage
+!> \code{.f90}
+!>      rc=0.3
+!>      r200=1.41
+!>      tt=0.5
+!>      tnNFW=sigmar1(tt)
+!>      write(*,*) tnNFW
+!> \endcode
+!> @author A. Biviano, G. Mamon, G. Boue'
       function sigmar1(tt)
-!>    @authors A. Biviano, G. Mamon, G. Boue'
-!>    @details N(R) - NFW-model. This function computes the projected
-!!    cumulative number profile for a NFW model which is used to calculate
-!!    the radial velocity dispersion profile (VDP). It is based on eq. (41)
-!!    and (42) of Lokas & Mamon (2001)
-!>    It requires the inclusion of the external file paramsoptS.i
-!!    and the values of the number density scale radius rc and of the  
-!!    virial radius of the mass model, r200.
 
-!>   Note that the normalization is not considered as it simplifies in
-!!   the equation of the VDP.
-
-!>   @param[in] tt  (projected) radial distance at which the profile is 
-!!   computed, in unit of Mpc. 
-
-
-!>  Example of usage:
-
-!>  \code{.f}
-!>  rc=0.3
-!>  r200=1.41
-!>  tt=0.5 
-!>  tnNFW=sigmar1(tt)  
-!>  write(*,*) tnNFW
-!>  \endcode
 
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -3425,30 +3852,29 @@ c     no interlopers considered
 c
 c     N(R) - projected Hernquist - see Hernquist (1990)
 c
-!>   \ingroup MAM
-      function sigmar2(tt)
-!>    @authors A. Biviano, G. Mamon, G. Boue'
-!>    @details N(R) - Hernquist model. This function computes the projected
-!!    cumulative number profile for a Hernquist model which is used to calculate
-!!    the radial velocity dispersion profile (VDP). See Hernquist (1990).
-
-!>    It requires the inclusion of the external file paramsoptS.i
-!!    and the values of the number density scale radius rc.
-
-!>   Note that the normalization is not considered as it simplifies in
-!!   the equation of the VDP.
-
-!>   @param[in] tt  (projected) radial distance at which the profile is 
+!> \ingroup MAM
+!> @brief Surface number density profile N(R) for a projected
+!! Hernquist model.
+!> @details Computes the projected number density profile for a
+!! Hernquist model which is used to calculate the radial velocity
+!! dispersion profile (VDP). See Hernquist (1990). It requires the
+!! inclusion of the external file `paramsoptS.i` and the values of
+!! the number density scale radius rc. Note that the normalization
+!! is not considered as it simplifies in the equation of the VDP.
+!> @param[in] tt (projected) radial distance at which the profile is
 !!   computed, in unit of Mpc.
+!> @return surface number density N(R), not normalized
+!> @par Example of usage
+!> \code{.f90}
+!>      rc=0.3
+!>      tt=0.5
+!>      tnHer=sigmar2(tt)
+!>      write(*,*) tnHer
+!> \endcode
+!> @author A. Biviano, G. Mamon, G. Boue'
+      function sigmar2(tt)
 
-!>  Example of usage:
 
-!>  \code{.f}
-!>  rc=0.3
-!>  tt=0.5 
-!>  tnHer=sigmar2(tt)  
-!>  write(*,*) tnHer
-!>  \endcode
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       parameter (pig=3.1415926535897932d0)
@@ -3472,32 +3898,30 @@ c
       end
 
 
-!>    \ingroup MAM
+!> \ingroup MAM
+!> @brief Surface number density profile N(R) for a beta-model.
+!> @details Computes the projected number density profile for a
+!! beta-model which is used to calculate the radial velocity
+!! dispersion profile (VDP). It requires the inclusion of the
+!! external file `paramsoptS.i` and the values of the number density
+!! scale radius rc and of the exponent of the beta-model al. Note
+!! that the normalization is not considered as it simplifies in the
+!! equation of the VDP.
+!> @param[in] tt (projected) radial distance at which the profile is
+!!   computed.
+!> @return surface number density N(R), not normalized
+!> @par Example of usage
+!> \code{.f90}
+!>      rc=0.3
+!>      al=-1.0d0
+!>      tt=0.5
+!>      tnbeta=sigmar3(tt)
+!>      write(*,*) tnbeta
+!> \endcode
+!> @author A. Biviano, G. Mamon, G. Boue'
       function sigmar3(tt)
-!>    @authors A. Biviano, G. Mamon, G. Boue'
-     
-!>    @details N(R) - beta-function. This function computes the projected
-!!    cumulative number profile for a beta-model which is used to calculate
-!!    the radial velocity dispersion profile (VDP).
-!>    It requires the inclusion of the external file paramsoptS.i
-!!    and the values of the number density scale radius rc and of the exponent
-!!    of the beta-model al.
 
-!>   Note that the normalization is not considered as it simplifies in
-!!   the equation of the VDP.
 
-!>   @param[in] tt  (projected) radial distance at which the profile is 
-!!   computed.   
-
-!>  Example of usage:
-
-!>  \code{.f}
-!>  rc=0.3
-!>  tt=0.5 
-!>  tnbeta=sigmar3(tt)  
-!>  write(*,*) tnbeta
-!>  \endcode
-      
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       include 'paramsoptS.i'
@@ -3506,58 +3930,83 @@ c
       return
       end
 
+c
+c     Convert the scaled anisotropy parameter cbe=(1-beta)**(-1/2)
+c     into beta = 1-1/cbe**2, limited to the range [betamin, 0.999].
+c     The lower limit avoids the huge exponents (over/underflows) that
+c     very small values of cbe produce in the kernels of the Jeans
+c     equation. betamin=-20 corresponds to cbe=0.218: below that value
+c     the likelihood does not depend on cbe anymore.
+c
+!> \ingroup MAM
+!> @brief Convert the scaled anisotropy parameter \f$ \mathcal{A}=(1-\beta)^{-1/2} \f$ into \f$ \beta \f$,
+!! limited to the range [-20, 0.999].
+!> @details The lower limit avoids numerical overflows in the
+!! kernels of the Jeans equation.
+!> @param[in] cb REAL*8, scaled anisotropy parameter (cbe or cbe0)
+!> @return anisotropy \f$ \beta \f$
+!> @par Example of usage
+!> \code{.f90}
+!>      write(*,*) betaan(1.4d0)
+!> \endcode
+      function betaan(cb)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      parameter (betamin=-20.d0, betamax=0.999d0, cbtiny=1.d-10)
 
-!>   \ingroup MAM
+      cbs=dmax1(dabs(cb),cbtiny)
+      betaan=dmin1(dmax1(1.d0-1.d0/(cbs*cbs),betamin),betamax)
+
+      return
+      end
+
+
+
+!> \ingroup MAM
+!> @brief Integrand for the determination of \f$ \nu(r)\,\sigma_r^2(r) \f$ in the Jeans
+!! equation, given \f$ \beta(r) \f$ and M(r).
+!> @details From eqs. A3, A4, A6 in Mamon & Lokas (2005) or from
+!! eq.(A3) in Mamon, Biviano & Boue' (2013). It includes the
+!! modified gravity parametrizations of the mass profile described
+!! in Pizzuti et al., 2021. It requires the inclusion of the COMMON
+!! parameters defined in `paramsoptS.i`, the values of all the
+!! parameters r200, rs, rc, cbe, cbe0, tmass, screen, rcut, al,
+!! kani, kmp, knfit, v200=10.*hz*r200. A special case corresponds to
+!! the number of steps in the anisotropy parameter nbs=-1, where the
+!! Hansen & Moore model is selected (the anisotropy depends on the
+!! mass density profile \f$ \beta(r)= a+b d\rho(r)/d\ln r \f$). In this case, the parameter ahm=a and
+!! bhm=b should be specified externally.
+!> @param[in] alr natural logarithm of the radial distance at which
+!!   the profile is computed.
+!> @return value of the integrand
+!> @par Example of usage
+!> \code{.f90}
+!>      nbs=1
+!>      ! Values of the parameters of Hansen & Moore's (2006)
+!>      ! beta = a + b dln(rho)/dln(r) relation
+!>      ahm=-0.15
+!>      bhm=-0.192
+!>
+!>      r200=1.41
+!>      rc=0.3
+!>      rs=0.3
+!>      cbe=1.2
+!>      cbe0=1.0 !not used unless kani=21, 41
+!>      tmass=0.10
+!>      screen=0.4
+!>      kmp=8    !mass profile model. kmp=8 corresponds to mNFW_BH
+!>      v200=r200*10*85
+!>      knfit=1  !Number density profile model. knfit=1 Corresponds to pNFW
+!>      kani=4   !Anisotropy model. kani=4 corresponds to Tiret profile
+!>      rcut=1.0
+!>      alr=dlog(2.5d0)
+!>      sint=sr2int(alr)
+!>      write(*,*)  sint
+!> \endcode
+!> @author A. Biviano, G. Mamon, G. Boue', L. Pizzuti
       function sr2int(alr)
-!>     @authors A. Biviano, G. Mamon, G. Boue', L. Pizzuti 
-!>     @details Integrand function for the determination of
-!!     \f$ \nu(r)*\sigma_r^2(r) \f$, given beta(r) and M(r)
-!!     from eqs. A3, A4, A6 in Mamon & Lokas (2005)
-!!     or from eq.(A3) in Mamon, Biviano & Boue' (2013). It includes the
-!!     modified gravity parametrizations of the mass profile described in
-!!     Pizzuti et al., 2021
-
-!>    It requires the inclusion of the COMMON parameters defined in paramsoptS.i,
-!! the values of all the paramters r200, rs, rc, cbe, cbe0, 
-!! tmass, screen, rcut, al, kani, kmp, knfit, v200=10.*hz*r200.
-!> A special case corresponds to the number of steps in the anisotropy
-!! parameter nbs=-1, where the Hansen & Moore model is selected
-!! (the anisotropy depends on the mass density profile \f$ \beta(r)=
-!! a+b d\rho(r)/d\ln r \f$). In this case,
-!! the parameter ahm=a and bhm=b should be specified externally.
-
-!>   @param[in] alr  natural logarithm of the radial distance at which the profile is 
-!!   computed.  
 
 
-!>  Example of usage:
-!>
-!>
-!>  \code{.f}
-!>       nbs=1
-!> !     Values of the parameters of Hansen & Moore's (2006)
-!> !     beta = a + b dln(rho)/dln(r) relation
-!>       ahm=-0.15
-!>       bhm=-0.192
-!> 
-!>       r200=1.41
-!>       rc=0.3
-!>       rs=0.3
-!>       cbe=1.2
-!>       cbe0=1.0 !not used unless kani=21, 41
-!>       tmass=0.10
-!>       screen=0.4
-!>       kmp=8    !mass profile model. kmp=7 corresponds to mNFW_BH
-!>       v200=r200*10*85
-!>       knfit=1  !Number density profile model. knfit=1 Corresponds to pNFW
-!>       kani=4   !Anisotropy model. kani=4 corresponds to Tiret profile
-!>       kscr=1   !screening option
-!>       rcut=1.0
-!>       alr=dlog(2.5d0) 
-!>       sint=sr2int(alr)  
-!>       write(*,*)  sint
-!>  \endcode
-!>
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       parameter (pig=3.1415926535897932d0,grav=4.302e-9)
@@ -3700,7 +4149,7 @@ c      (Pizzuti et al.,2021)
       
       elseif (kmp.eq.15) then
 c     M(r) is the modified gNFW profile in chameleon screening 
-c     gamma for now is fixed to eim
+c     the inner slope gamma is given by dA3 (A3)
         xm = tM_gnfw_CS(t)
         
       elseif (kmp.eq.16) then
@@ -3904,7 +4353,7 @@ c     Convert from cbe=beta' to bec=beta
 c     in the case of constant anisotropy
 c
       if (kani.eq.0) then
-         bec=1.-1./(cbe*cbe)
+         bec=betaan(cbe)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          app=1.d-2                                         
 c
@@ -3935,26 +4384,21 @@ c     In this case there is an additional free parameter which is
 c     the inner anisotropy for r=0, cbe0
          
       elseif (kani.eq.21) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free
          
-         bec=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         bec=betaan(cbe)
+         bec0=betaan(cbe0)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
-         if (dabs((2*bec0-2)*dlog10(t)).gt.60) then
+         if (dabs((2*bec0-2)*dlog10(t)).gt.250) then
           write(*,*) 'problem in cbe0 = ', cbe0
           stop('ABORTED: value of anisotropy makes overflow')
          endif   
-         if (dabs(((bec-bec0))*dlog10(t+rm2)).gt.60) then
+         if (dabs(((bec-bec0))*dlog10(t+rm2)).gt.250) then
           write(*,*) 'problem in cbe = ', cbe, 'and cbe0=', cbe0
           stop('ABORTED: value of anisotropy makes overflow')
          endif
@@ -3975,15 +4419,10 @@ c
 c     Simplified Tiret (modified ML profile)
 c
       elseif (kani.eq.4) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2-dA3)*rs
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
-         bec=1.-1./(cbe*cbe)
+         bec=betaan(cbe)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          sr2int=xnu*xm*(t+rm2)**(2.*bec)/(t*t)
 c
@@ -3991,28 +4430,23 @@ c     Generalized Tiret (with additional parameter cbe0)
 c         
 
       elseif (kani.eq.41) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          
          if(ifreeBeta.gt.0) rm2 = rbeta
          
-         bec=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         bec=betaan(cbe)
+         bec0=betaan(cbe0)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
 
-         if (dabs((2*bec0-2)*dlog10(t)).gt.60) then
+         if (dabs((2*bec0-2)*dlog10(t)).gt.250) then
           write(*,*) 'problem in cbe0 = ', cbe0
           stop('ABORTED: value of anisotropy makes overflow')
           
          endif 
-         if (dabs((2.*(bec-bec0))*dlog10(t+rm2)).gt.60) then
+         if (dabs((2.*(bec-bec0))*dlog10(t+rm2)).gt.250) then
           write(*,*) 'problem in cbe=', cbe, 'and cbe0=', cbe0
           stop('ABORTED: value of anisotropy makes overflow')
          endif
@@ -4023,17 +4457,12 @@ c
       elseif (kani.eq.8) then
 c     WORK IN PROGRESS
 c     Biviano&Pizzuti model
-         bi=1.-1./(cbe*cbe)
-         b0=1.-1./(cbe0*cbe0)
+         bi=betaan(cbe)
+         b0=betaan(cbe0)
          if (bi.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (b0.ge.1.) bec0=0.999d0  ! avoid unphysical values
 
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
         
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free 
 
@@ -4041,7 +4470,7 @@ c     Biviano&Pizzuti model
         db1 =dexp(-(bi-b0)*dexp(-(t**2)/(rm2**2)))
         db2 = t**(2.0*b0-2)*(t+rm2)**(2.0*bi-2.0*b0)
         
-        if (dabs((2.*(bec-bec0))*dlog10(t+rm2)).gt.60) then
+        if (dabs((2.*(bi-b0))*dlog10(t+rm2)).gt.250) then
           write(*,*) 'problem in cbe=', cbe, 'and cbe0=', cbe0
           stop('ABORTED: value of anisotropy makes overflow')
         endif
@@ -4055,15 +4484,10 @@ c
 c     modified Tiret (non-zero central anisotropy)
 c
       elseif (kani.eq.5) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
-         bec=1.-1./(cbe*cbe)
+         bec=betaan(cbe)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (bec.le.-1.) bec=-0.999d0  ! avoid unphysical values
          sr2int=xnu*xm*(t+rm2)**(4.*bec)*t**(-2.-2.*bec)
@@ -4084,45 +4508,41 @@ c
       end
 
 c **********************************************************************
-!>   \ingroup MAM
-      function sr2out(t)
-!>     @authors A. Biviano, G. Mamon, G. Boue',
-!>     @details This function computes the factor outside the integral for the
-!!     \f$ \sigma_r^2 \f$ formula. 
-
-!>    It requires the inclusion of the COMMON parameters in file paramsoptS.i,
-!! the values of r200, rc, cbe, cbe0,
-!! al, kani, knfit.
-!> 
-!> A special case corresponds to the number of steps in the anisotropy
-!! parameter nbs=-1, where the Hansen & Moore model is selected
-!! (the anisotropy depends on the mass density profile \f$ \beta(r)=
-!! a+b d\rho(r)/d\ln r \f$). In this case,
-!! the parameter ahm=a and bhm=b should be specified externally.
+!> \ingroup MAM
+!> @brief Factor outside the integral in the solution of the Jeans
+!! equation for \f$ \sigma_r^2 \f$.
+!> @details It requires the inclusion of the COMMON parameters in
+!! file `paramsoptS.i`, the values of r200, rc, cbe, cbe0, al, kani,
+!! knfit.
 !>
-!>   @param[in] t radial distance at which the profile is 
-!!   computed.  
-!>
-!>  Example of usage:
-!>
-!>
-!>  \code{.f}
+!> A special case corresponds to the number of steps in the
+!! anisotropy parameter nbs=-1, where the Hansen & Moore model is
+!! selected (the anisotropy depends on the mass density profile
+!! \f$ \beta(r)= a+b d\rho(r)/d\ln r \f$). In this case, the parameter ahm=a and bhm=b should be
+!! specified externally.
+!> @param[in] t radial distance at which the profile is computed.
+!> @return value of the factor outside the integral
+!> @par Example of usage
+!> \code{.f90}
 !>      nbs=1
-!>      !Values of the parameters of Hansen & Moore's (2006)
-!>      !beta = a + b dln(rho)/dln(r) relation
+!>      ! Values of the parameters of Hansen & Moore's (2006)
+!>      ! beta = a + b dln(rho)/dln(r) relation
 !>      ahm=-0.15
-!>      bhm=-0.192 
+!>      bhm=-0.192
 !>      r200=1.41
-!>      rc=0.3 
+!>      rc=0.3
 !>      cbe=1.2
 !>      cbe0=1.0 !not used unless kani=21, 41
 !>      knfit=2  !number density profile model. knfit=2 corresponds to pHer
 !>      kani=4  !velocity anisotropy model. kani=4 corresponds to Tiret profile
-!>  
-!>      alr=dlog(0.5) 
-!>      sout=sr2out(t)  
+!>
+!>      t=0.5d0
+!>      sout=sr2out(t)
 !>      write(*,*) sout
-!>  \endcode
+!> \endcode
+!> @author A. Biviano, G. Mamon, G. Boue'
+      function sr2out(t)
+
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       parameter (pig=3.1415926535897932d0)
@@ -4146,7 +4566,7 @@ c
 c     Convert from cbe=beta' to bec=beta
 c     in the case of constant anisotropy
 c
-         bec=1.-1./(cbe*cbe)
+         bec=betaan(cbe)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          app=1.d-2                                         
 c
@@ -4176,18 +4596,13 @@ c     In this case there is an additional free parameter which is
 c     the inner anisotropy for r=0, cbe0
          
       elseif (kani.eq.21) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free
          
-         bec=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         bec=betaan(cbe)
+         bec0=betaan(cbe0)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -4209,16 +4624,11 @@ c
 c     Simplified Tiret (modified ML)
 c
       elseif (kani.eq.4) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          
-         bec=1.-1./(cbe*cbe)
+         bec=betaan(cbe)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          sr2out=(t+rm2)**(-2.*bec)
 
@@ -4228,18 +4638,13 @@ c
          
          
       elseif (kani.eq.41) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          if(ifreeBeta.gt.0) rm2 = rbeta
          
-         bec=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         bec=betaan(cbe)
+         bec0=betaan(cbe0)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -4248,17 +4653,12 @@ c
       elseif (kani.eq.8) then
 c     WORK IN PROGRESS
 c     Biviano&Pizzuti model
-         bi=1.-1./(cbe*cbe)
-         b0=1.-1./(cbe0*cbe0)
+         bi=betaan(cbe)
+         b0=betaan(cbe0)
          if (bi.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (b0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
         
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free 
         db1 =dexp((bi-b0)*dexp(-(t**2)/(rm2**2)))
@@ -4269,16 +4669,11 @@ c
 c     modfied Tiret (non-zero central anisotropy)
 c
       elseif (kani.eq.5) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          
-         bec=1.-1./(cbe*cbe)
+         bec=betaan(cbe)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (bec.le.-1.) bec=-0.999d0  ! avoid unphysical values
          sr2out=(t+rm2)**(-4.*bec)*t**(2.*bec)
@@ -4303,6 +4698,16 @@ c     distribution function for given velocity
 c     vlos, given anisotropy and mass profile
 c     (from Gwenael Boue')
 c
+!> \ingroup MAM
+!> @brief Probability density of a tracer at the 3D radius `t` with
+!! line-of-sight velocity `vj` (velocity error `ej`) for a given 3D
+!! velocity distribution, following G. Boue.
+!> @details Input values are taken from the COMMON blocks
+!! `paramsoptS.i`, `sr.i` and `vlos.i`. It needs the spline of the
+!! radial velocity dispersion.
+!> @return probability density at the velocity `vj`
+!> @note Not used in the current version, where gwenu() is called
+!!   instead: the radius `t` is not set.
       double precision function gwen()
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -4347,7 +4752,7 @@ c     Convert from cbe=beta' to bec=beta
 c     in the case of constant anisotropy
 c
       if (kani.eq.0) then
-         bec=1.-1./(cbe*cbe)
+         bec=betaan(cbe)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
 c
 c     Osipkov Merritt
@@ -4360,18 +4765,13 @@ c     In this case there is an additional free parameter which is
 c     the inner anisotropy for r=0, cbe0
          
       elseif (kani.eq.21) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free
          
-         becin=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         becin=betaan(cbe)
+         bec0=betaan(cbe0)
          if (becin.ge.1.) becin=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -4392,34 +4792,24 @@ c
 c     Simplified Tiret (modified ML)
 c
       elseif (kani.eq.4) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          
-         bec=(1.-1./(cbe*cbe))*t/(t+rm2)
+         bec=(betaan(cbe))*t/(t+rm2)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
 
 c
 c     Generalized Tiret 
 
       elseif (kani.eq.41) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          if(ifreeBeta.gt.0) rm2 = rbeta
          
-         becin=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         becin=betaan(cbe)
+         bec0=betaan(cbe0)
          if (becin.ge.1.) becin=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -4430,24 +4820,14 @@ c     Generalized Tiret
       elseif (kani.eq.8) then
 c     WORK IN PROGRESS
 c     Biviano&Pizzuti model
-         bi=1.-1./(cbe*cbe)
-         b0=1.-1./(cbe0*cbe0)
+         bi=betaan(cbe)
+         b0=betaan(cbe0)
          if (bi.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (b0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
         
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
         
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free 
          bec = b0+(bi-b0)*(t/(t+rm2)+t**2/rm2**2*dexp(-(t/rm2)**2) )
@@ -4456,16 +4836,11 @@ c
 c
       elseif (kani.eq.5) then
 c     modified Tiret (non-zero central anisotropy)
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          
-         bec=(1.-1./(cbe*cbe))*(t-rm2)/(t+rm2)
+         bec=(betaan(cbe))*(t-rm2)/(t+rm2)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (bec.le.-1.) bec=-0.999d0  ! avoid unphysical values
 c
@@ -4513,6 +4888,13 @@ c
 c SIGMARBYINTERP evaluates sigma_r at set of radii given in rvec 
 c by cubic-spline interpolation
 c
+!> \ingroup MAM
+!> @brief Radial velocity dispersion at a set of radii, from the
+!! cubic spline interpolation of the values in the COMMON block
+!! `sr.i`.
+!> @param[in] rvec REAL*8 array(n), radii [Mpc]
+!> @param[out] sigrinterp REAL*8 array(n), interpolated values
+!> @param[in] n INTEGER*4, number of radii (max 100)
       subroutine sigmarbyinterp(rvec,sigrinterp,n)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -4531,9 +4913,14 @@ c
          alrvec(i) = dlog(rvec(i))
       enddo
 c      call icsevu(xris,yris,ninterp,csr,icsr,alrvec,alsigma,n,ier)
-      call SPLINE_CUBIC_VAL(ninterp,xris,yris,ypp2,alrvec,alsigma,
-     &  ydev1,ydev2)
-      
+c     SPLINE_CUBIC_VAL evaluates the spline in one point only
+      do i = 1, n
+         rjl(1)=alrvec(i)
+         call SPLINE_CUBIC_VAL(ninterp,xris,yris,ypp2,rjl,yrjl,
+     &     ydev1,ydev2)
+         alsigma(i)=yrjl(1)
+      enddo
+
       do i = 1, n
          sigrinterp(i) = dexp(alsigma(i))
       enddo
@@ -4551,6 +4938,15 @@ c     (from Gwenael Boue')
 c
 
 
+!> \ingroup MAM
+!> @brief Integrand of the surface density of tracers in projected
+!! phase space g(R,vz), eq. (11) in Mamon, Biviano & Boue (2013), in
+!! the variable \f$ u=\cosh^{-1}(r/R) \f$.
+!> @details The projected radius `xmin`, the velocity `vj` and its
+!! error `ej` are taken from the COMMON blocks. It needs the spline
+!! of the radial velocity dispersion.
+!> @param[in] u REAL*8, integration variable
+!> @return value of the integrand
       double precision function gwenu(u)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -4600,7 +4996,7 @@ c     Convert from cbe=beta' to bec=beta
 c     in the case of constant anisotropy
 c
       if (kani.eq.0) then
-         bec=1.-1./(cbe*cbe)
+         bec=betaan(cbe)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
 c
 c     Osipkov Merritt
@@ -4613,18 +5009,13 @@ c     In this case there is an additional free parameter which is
 c     the inner anisotropy for r=0, cbe0
          
       elseif (kani.eq.21) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free
          
-         becin=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         becin=betaan(cbe)
+         bec0=betaan(cbe0)
          if (becin.ge.1.) becin=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -4645,16 +5036,11 @@ c
 c     Simplified Tiret or modified ML
 c
       elseif (kani.eq.4) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          
-         bec=(1.-1./(cbe*cbe))*t/(t+rm2)
+         bec=(betaan(cbe))*t/(t+rm2)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          
 c     Generalized Tiret
@@ -4662,18 +5048,13 @@ c     In this case there is an additional free parameter which is
 c     the inner anisotropy for r=0, cbe0
          
       elseif (kani.eq.41) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          if(ifreeBeta.gt.0) rm2 = rbeta
          
-         becin=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         becin=betaan(cbe)
+         bec0=betaan(cbe0)
          if (becin.ge.1.) becin=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -4683,17 +5064,12 @@ c     the inner anisotropy for r=0, cbe0
       elseif (kani.eq.8) then
 c     WORK IN PROGRESS
 c     Biviano&Pizzuti model
-         bi=1.-1./(cbe*cbe)
-         b0=1.-1./(cbe0*cbe0)
+         bi=betaan(cbe)
+         b0=betaan(cbe0)
          if (bi.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (b0.ge.1.) bec0=0.999d0  ! avoid unphysical values
                 
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
         
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free 
          bec = b0+(bi-b0)*(t/(t+rm2)+t**2/rm2**2*dexp(-(t/rm2)**2) )
@@ -4702,16 +5078,11 @@ c
 c     modified Tiret (non-zero central anisotropy)
 c
       elseif (kani.eq.5) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          
-         bec=(1.-1./(cbe*cbe))*(t-rm2)/(t+rm2)
+         bec=(betaan(cbe))*(t-rm2)/(t+rm2)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (bec.le.-1.) bec=-0.999d0  ! avoid unphysical values
 c
@@ -4756,29 +5127,26 @@ c     we have a Gaussian MAMPOSSt and a Tsallis MAMPOSSt
       end
 
 
-!>    \ingroup MAM
 c     Subroutine for the computation of Max Lik
 c     
+!> \ingroup MAM
+!> @brief Value of the likelihood \f$ -\ln\mathcal{L}(\theta) \f$ of the kinematics, where \f$ \theta \f$
+!! is the vector of the model parameters.
+!> @details It requires all the values of the input parameters in
+!! `pars_test.txt`, and in `Options.txt`, as well as the COMMON
+!! blocks: `paramsoptS.i`, `sr.i`, `vlos.i`, `datarv.i` `probs.i`.
+!>
+!> Data of projected positions (*in Mpc*), velocities (*in km/s*)
+!! and velocity uncertainties (*in km/s*) should be passed as a
+!! common set of vectors `r(ndata), v(ndata) e(ndata), w(ndata)`,
+!! where `ndata` is the total number of data points and `w(ndata)`
+!! represents the weights (assumed to be 1 in general)
+!> @param[in] nfv INTEGER*4, (=2), dimension of the vector xfv
+!> @param[in] xfv REAL*8, array: (rs,cbe), two-dimensional vector
+!!   with the values of rs and cbe
+!> @param[out] f value of the (-)log likelihood
+!> @author A. Biviano, G. Mamon, G. Boue', L. Pizzuti
       subroutine vmaxlik(nfv,xfv,f)
-!>    @authors A. Biviano, G. Mamon, G. Boue', L. Pizzuti
-!>    @details this subroutine compute the value of the likelihood \f$ -\ln \mathcal{L}(\theta) \f$,
-!!    where \f$\theta \f$ is the vector of values for the model parameters.
-!>    It requires all the values of the input parameters in `pars_test.txt`,
-!!    and in `Options.txt`, as well as the COMMON blocks:
-!>     `paramsoptS.i`,
-!>     `sr.i`,
-!>     `vlos.i`,
-!>     `datarv.i`
-!>     `probs.i`.
-!>
-!!    Data of projected positions (*in Mpc*), velocities (*in km/s*) and 
-!!   and velocity uncertainties (*in km/s*) should be passed as a common set of  vectors 
-!!    `r(ndata), v(ndata) e(ndata), w(ndata)`, where `ndata` is the total number of data points
-!!   and `w(ndata)` represents the weights (assumed to be 1 in general)
-!>
-!>    @param[in] nfv=2 dimension of the vector xfv
-!>    @param[in] xfv=(rs,cbe) two-dimensional vector with the values of rs and cbe
-!>    @param[out] f           value of the (-)log likelihood    
 
 
 
@@ -4880,6 +5248,9 @@ c      stop('check')
 
 c     Max Lik fit: start by computing the sigma_r(r) function in 
 c     Ninterp points logarithmically spaced between 0.001 and 20
+
+c     v200 consistent with the current r200
+      v200=10.d0*h0*dsqrt(Omegam*(1.d0+za)**3+Olam)*r200
 
       ic = rknots
       ninterp=21*2
@@ -5227,6 +5598,8 @@ c
       
 
       psum=psum/wsum*ngambm
+c     not a number or infinite: the point has zero likelihood
+      if (psum.ne.psum.or.dabs(psum).gt.1.d30) psum=1.d30
 
       f=psum
 
@@ -5235,6 +5608,18 @@ c      write(*,*) psum
       end
       
       
+!> \ingroup MAM
+!> @brief Same as vmaxlik(), but for a data-set given as argument.
+!> @details It is used for the clusters after the first one when
+!! `Nclust>1`.
+!> @param[in] nfv INTEGER*4, dimension of xfv (2)
+!> @param[in] xfv REAL*8, array with the values of rs and cbe
+!> @param[out] f REAL*8, -log(L)
+!> @param[in] rr REAL*8, array, projected radii [Mpc]
+!> @param[in] vv REAL*8, array, line-of-sight velocities [km/s]
+!> @param[in] ww REAL*8, array, weights
+!> @param[in] ee REAL*8, array, velocity errors [km/s]
+!> @param[in] ngam INTEGER*4, number of galaxies
       subroutine vmaxSUM(nfv,xfv,f,rr,vv,ww,ee,ngam)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -5262,6 +5647,9 @@ c      call uerset(1,levold)
 
 c     Max Lik fit: start by computing the sigma_r(r) function in 
 c     Ninterp points logarithmically spaced between 0.001 and 20
+
+c     v200 consistent with the current r200
+      v200=10.d0*h0*dsqrt(Omegam*(1.d0+za)**3+Olam)*r200
 
       ic = rknots
       ninterp=21*2
@@ -5392,7 +5780,7 @@ c     re-define rinfinity as the radius where v_z/sigma_r<0.1
 c     to avoid a problem in v_z=0
 c
                !if (kintd.eq.0) call rinf(rinfinity)
-               call rinf(rinfinity)
+c               call rinf(rinfinity) ! same limit as in vmaxlik
 c               
 c     here I uses dqdag to handle peak singularities 
 c     that dqdagi does not handle 
@@ -5499,7 +5887,7 @@ c     to avoid a problem in v_z=0; if we require to consider the
 c     interloper contribution, rinfinity is set to 1 already
 
             !if (kintd.eq.0) call rinf(rinfinity)
-            call rinf(rinfinity)
+c            call rinf(rinfinity) ! same limit as in vmaxlik
 c     check the limits of the integral
 
             if (rj.lt.rinfinity) then
@@ -5602,6 +5990,8 @@ c     the likelihood we want to estimate is the Sum of the
 c     ngambm galaxy probabilities)
 c     
       psum=psum/wsum*ngambm
+c     not a number or infinite: the point has zero likelihood
+      if (psum.ne.psum.or.dabs(psum).gt.1.d30) psum=1.d30
 
       f=psum
 
@@ -5614,6 +6004,14 @@ c      write(*,*) psum
 c
 c     Max Lik for beta-profile
 c
+!> \ingroup MAM
+!> @brief Mean -log(L) per galaxy of the number density profile N(R)
+!! for a beta-model (exponent `al`).
+!> @details It is minimized to fit the scale radius rc externally to
+!! the MAMPOSSt method (`nrc=-2`). The data are taken from the
+!! COMMON block `datarv.i`.
+!> @param[in] x REAL*8, scale radius rc [Mpc]
+!> @return mean -log(L) per galaxy
       function fcn3(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -5633,13 +6031,20 @@ c
          wsum=wsum+w(j)
       enddo
 
-      fcn3=fml/w(j)
+      fcn3=fml/wsum
 
       return
       end
 c
 c     Max Lik function for projected NFW-profile
 c
+!> \ingroup MAM
+!> @brief Mean -log(L) per galaxy of the number density profile N(R)
+!! for a projected NFW. It is minimized to fit the scale radius rc
+!! externally to the MAMPOSSt method (`nrc=-2`).
+!> @details The data are taken from the COMMON block `datarv.i`.
+!> @param[in] x REAL*8, scale radius rc [Mpc]
+!> @return mean -log(L) per galaxy
       function fcn1(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -5681,6 +6086,14 @@ c
 c
 c     Max Lik function for projected Hernquist-profile
 c
+!> \ingroup MAM
+!> @brief Mean -log(L) per galaxy of the number density profile N(R)
+!! for a projected Hernquist.
+!> @details It is minimized to fit the scale radius rc externally to
+!! the MAMPOSSt method (`nrc=-2`). The data are taken from the
+!! COMMON block `datarv.i`.
+!> @param[in] x REAL*8, scale radius rc [Mpc]
+!> @return mean -log(L) per galaxy
       function fcn2(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -5720,6 +6133,13 @@ c
 c
 c     determine infinity as the radius where sigma_z/v_z leq 0.1
 c
+!> \ingroup MAM
+!> @brief Radius considered as infinity in the integrals along the
+!! line of sight: the one between 10 and 20 Mpc where the
+!! line-of-sight dispersion becomes negligible with respect to `vj`.
+!> @details The current version uses a fixed limit instead of this
+!! routine.
+!> @param[out] t REAL*8, radius [Mpc]
       subroutine rinf(t)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -5768,7 +6188,7 @@ c     Convert from cbe=beta' to bec=beta
 c     in the case of constant anisotropy
 c
          if (kani.eq.0) then
-            bec=1.-1./(cbe*cbe)
+            bec=betaan(cbe)
             if (bec.ge.1.) bec=0.999d0 ! avoid unphysical values
 c
 c     Osipkov Merritt
@@ -5781,18 +6201,13 @@ c     In this case there is an additional free parameter which is
 c     the inner anisotropy for r=0, cbe0
          
       elseif (kani.eq.21) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free
          
-         becin=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         becin=betaan(cbe)
+         bec0=betaan(cbe0)
          if (becin.ge.1.) becin=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -5812,16 +6227,11 @@ c
 c     Simplified Tiret or modified ML
 c
          elseif (kani.eq.4) then
-            rm2=rs              ! NFW or other mass profiles
-            if (kmp.eq.2) rm2=0.5*rs ! Hernquist
-            if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-            if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-            if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-            if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+            rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !  avoid unphyiscal values 
             if (rm2.lt.0) rm2=1e-4
             
-            bec=(1.-1./(cbe*cbe))*t/(t+rm2)
+            bec=(betaan(cbe))*t/(t+rm2)
             if (bec.ge.1.) bec=0.999d0 ! avoid unphysical values
 
 c     Generalized Tiret
@@ -5829,18 +6239,13 @@ c     In this case there is an additional free parameter which is
 c     the inner anisotropy for r=0, cbe0
          
       elseif (kani.eq.41) then
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
          !avoid unphyiscal values 
          if (rm2.lt.0) rm2=1e-4
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free
          
-         becin=1.-1./(cbe*cbe)
-         bec0=1.-1./(cbe0*cbe0)
+         becin=betaan(cbe)
+         bec0=betaan(cbe0)
          if (becin.ge.1.) becin=0.999d0  ! avoid unphysical values
          if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -5850,17 +6255,12 @@ c     the inner anisotropy for r=0, cbe0
       elseif (kani.eq.8) then
 c     WORK IN PROGRESS
 c     Biviano&Pizzuti model
-         bi=1.-1./(cbe*cbe)
-         b0=1.-1./(cbe0*cbe0)
+         bi=betaan(cbe)
+         b0=betaan(cbe0)
          if (bi.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (b0.ge.1.) bec0=0.999d0  ! avoid unphysical values
 
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
         
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free 
          bec = b0+(bi-b0)*(t/(t+rm2)+t**2/rm2**2*dexp(-(t/rm2)**2) )
@@ -5871,16 +6271,11 @@ c
 c     modified Tiret (non-zero central anisotropy)
 c
          elseif (kani.eq.5) then
-            rm2=rs              ! NFW or other mass profiles
-            if (kmp.eq.2) rm2=0.5*rs ! Hernquist
-            if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-            if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-            if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-            if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+            rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
             !avoid unphyiscal values 
             if (rm2.lt.0) rm2=1e-4
             
-            bec=(1.-1./(cbe*cbe))*(t-rm2)/(t+rm2)
+            bec=(betaan(cbe))*(t-rm2)/(t+rm2)
             if (bec.ge.1.) bec=0.999d0 ! avoid unphysical values
             if (bec.le.-1.) bec=-0.999d0 ! avoid unphysical values
 c     
@@ -5916,66 +6311,61 @@ c     nu(r) - using eq. A16 in Mamon & Lokas but with
 c     a modification introduced after complaints by 
 c     Oleg Gnedin for cst-beta
 c
-!>    \ingroup MAM
+!> \ingroup MAM
+!> @brief Integrand for the determination of \f$ N(R)\,\sigma_{LOS}^2(R) \f$, given \f$ \beta(r) \f$, M(r)
+!! and \f$ \nu(r) \f$.
+!> @details From eqs. A15, A16 in Mamon & Lokas (2005). It includes
+!! the modified gravity parametrizations of the mass profile
+!! described in Pizzuti et al., 2021. It requires the inclusion of
+!! the external file `paramsoptS.i`, the values of all the
+!! parameters r200, rs, rc, cbe, tmass, screen, rcut, al, kani, kmp,
+!! knfit, v200=10.*hz*r200. A special case corresponds to the number
+!! of steps in the anisotropy parameter nbs=-1, where the Hansen &
+!! Moore model is selected (the anisotropy depends on the mass
+!! density profile \f$ \beta(r)= a+b d\rho(r)/d\ln r \f$). In this case, the parameter ahm=a and bhm=b
+!! should be specified externally. NOTE: this function cannot be
+!! used as it is, unless a previous computation of spline
+!! coefficients for the radial velocity dispersion profile \f$ \sigma_r^2(r) \f$ is
+!! done. Indeed fa(tlog) include a cubic spline interpolation of
+!! \f$ \sigma_r^2(r) \f$. The spline is computed by using the routines by John
+!! Burkardt, spline_cubic_set and spline_cubic_val (see
+!! spline_cubic.f90 in folder GamI for source codes, credits and
+!! usage).
+!> @param[in] tlog natural logarithm of the projected radial
+!!   distance at which the profile is computed.
+!> @return value of the integrand
+!> @par Example of usage
+!> \code{.f90}
+!>      ! compute spline coeffs for later interpolation of sigma_r
+!>      call SPLINE_CUBIC_SET(ninterp,xris,yris,2,0.d0,2,0.d0,ypp2)
+!>      ! xris(ninterp) and yris(ninterp) are global variables storing the
+!>      ! log-radii and the values of sigma^2_r computed before.
+!>      nbs=1
+!>      ! Values of the parameters of Hansen & Moore's (2006)
+!>      ! beta = a + b dln(rho)/dln(r) relation
+!>      ahm=-0.15
+!>      bhm=-0.192
+!>
+!>      r200=1.41
+!>      v200=r200*10*85
+!>      rc=0.3
+!>      rs=0.3
+!>      cbe=1.2
+!>      tmass=1.0
+!>      screen=0.4
+!>      kmp=1  !mass profile model. kmp=1 corresponds to NFW
+!>      knfit=1
+!>      kani=4
+!>      rcut=1.0
+!>
+!>      tlog=dlog(0.5d0)
+!>      sVDP=fa(tlog)
+!>      write(*,*) sVDP
+!> \endcode
+!> @author A. Biviano, G. Mamon, G. Boue', L. Pizzuti
       function fa(tlog)
-!>     @authors A. Biviano, G. Mamon, G. Boue', L. Pizzuti 
-!>     @details Integrand function for the determination of
-!!     \f$ N(R)*\sigma_{LOS}^2(R) \f$, given beta(r), M(r) and \f$ \nu(r) $\f
-!!     from eqs. A15, A16 in Mamon & Lokas (2005). It includes the
-!!     modified gravity parametrisations of the mass profile described in
-!!     Pizzuti et al., 2021
-
-!>    It requires the inclusion of the external file paramsoptS.i,
-!! the values of all the paramters r200, rs, rc, cbe, 
-!! tmass, screen, rcut, al, kani, kmp, knfit, kscr, v200=10.*hz*r200.
-!> A special case corresponds to the number of steps in the anisotropy
-!! parameter nbs=-1, where the Hansen & Moore model is selected
-!! (the anisotropy depends on the mass density profile \f$ \beta(r)=
-!! a+b d\rho(r)/d\ln r \f$). In this case,
-!! the parameter ahm=a and bhm=b should be specified externally.
-!> NOTE: this function cannot be used as it is, unless a previous computation of spline coefficients for the radial 
-!! velocity dispersion profile \f$ \sigma_r^2(r) \f$
-!! is done. Indeed fa(tlog) include a cubic spline interpolation of \f$ \sigma_r^2(r) \f$. The spline
-!! is computed by using the routines by John Burkardt, spline_cubic_set and spline_cubic_val (see spline_cubic.f90 in folder GamI 
-!! for source codes, credits and usage).
-
-!>   @param[in] tlog  natural logarithm of the projected radial distance at which the profile is 
-!!   computed.  
 
 
-!>  Example of usage:
-!>
-!>
-!>  \code{.f}
-!>
-!> 
-!>  !compute spline coeffs for later interpolation of sigma_r
-!>  call SPLINE_CUBIC_SET(ninterp,xris,yris,2,0.d0,2,0.d0,ypp2)
-!>  !xris(ninterp) and yris(ninterp) are global variables storing the 
-!>  !log-radii and the values of sigma^2_r computed before.
-!>  nbs=1
-!> !  Values of the parameters of Hansen & Moore's (2006)
-!> !     beta = a + b dln(rho)/dln(r) relation
-!>  ahm=-0.15
-!>  bhm=-0.192
-!> 
-!>  r200=1.41
-!>  v200=r200*10*85
-!>  rc=0.3
-!>  rs=0.3
-!>  cbe=1.2
-!>  tmass=1.0
-!>  screen=0.4
-!>  kmp=7
-!>  knfit=1
-!>  kani=4
-!>  rcut=1.0
-!>  
-!>
-!>  tlog=dlog(0.5d0) 
-!>  sVDP=fa(tlog)  
-!>  write(*,*) sVDP
-!>  \endcode      
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       real*8 rjl(1), yrjl(1), ydev1(1), ydev2(1)
@@ -6128,7 +6518,7 @@ c       xm=(dlog(1.d0+t/rs)-t/rs/(1.d0+t/rs))*fac200+dphidr(t/rs)
 
       elseif (kmp.eq.15) then
 c     M(r) is the modified gNFW profile in chameleon screening 
-c     gamma is fixed to dA3
+c     the inner slope gamma is given by dA3 (A3)
         xm = tM_gnfw_CS(t)
 
       elseif (kmp.eq.16) then
@@ -6325,7 +6715,7 @@ c
 c     Convert from cbe=beta' to bec=beta 
 c     in the case of constant anisotropy
 c
-         bec=1.-1./(cbe*cbe)
+         bec=betaan(cbe)
          if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values
          app=1.d-2
 c
@@ -6392,7 +6782,7 @@ c     in this case
       elseif (kani.eq.1) then
          ua=cbe/xmin
          if (dabs(ua-1.d0).lt.1.d-5) then
-            xk=(1.d0+1.d0/u)*dcosh(u)-
+            xk=(1.d0+1.d0/u)*dacosh(u)-
      &           (8.d0/u+7.d0)/6.d0*dsqrt((u-1.d0)/(u+1.d0))
          else
             if (ua.gt.1.d0) then
@@ -6426,18 +6816,13 @@ c     with non-zero central anisotropy, and Hansen+Moore
             b=t**1.5/(t**1.5+cbe**1.5)
             
          elseif (kani.eq.21) then
-            rm2=rs                     ! NFW or other mass profiles
-            if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-            if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-            if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-            if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-            if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+            rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
             !avoid unphyiscal values 
             if (rm2.lt.0) rm2=1e-4
             if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free
             
-            becin=1.-1./(cbe*cbe)
-            bec0=1.-1./(cbe0*cbe0)
+            becin=betaan(cbe)
+            bec0=betaan(cbe0)
             if (becin.ge.1.) becin=0.999d0  ! avoid unphysical values
             if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -6445,30 +6830,20 @@ c     with non-zero central anisotropy, and Hansen+Moore
             if (bec.ge.1.) bec=0.999d0  ! avoid unphysical values            
          
          elseif (kani.eq.4) then
-            rm2=rs              ! NFW or other mass profiles
-            if (kmp.eq.2) rm2=0.5*rs ! Hernquist
-            if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-            if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-            if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-            if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+            rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
             !avoid unphyiscal values 
             if (rm2.lt.0) rm2=1e-4
             
-            b=(1.-1./(cbe*cbe))*t/(t+rm2)
+            b=(betaan(cbe))*t/(t+rm2)
             
          elseif (kani.eq.41) then
-            rm2=rs                     ! NFW or other mass profiles
-            if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-            if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-            if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-            if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-            if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+            rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
             !avoid unphyiscal values 
             if (rm2.lt.0) rm2=1e-4
             if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free
             
-            becin=1.-1./(cbe*cbe)
-            bec0=1.-1./(cbe0*cbe0)
+            becin=betaan(cbe)
+            bec0=betaan(cbe0)
             if (becin.ge.1.) becin=0.999d0  ! avoid unphysical values
             if (bec0.ge.1.) bec0=0.999d0  ! avoid unphysical values
          
@@ -6478,17 +6853,12 @@ c     with non-zero central anisotropy, and Hansen+Moore
         elseif (kani.eq.8) then
 c       WORK IN PROGRESS
 c       Biviano&Pizzuti model
-         bi=1.-1./(cbe*cbe)
-         b0=1.-1./(cbe0*cbe0)
+         bi=betaan(cbe)
+         b0=betaan(cbe0)
          if (bi.ge.1.) bec=0.999d0  ! avoid unphysical values
          if (b0.ge.1.) bec0=0.999d0  ! avoid unphysical values
 
-         rm2=rs                     ! NFW or other mass profiles
-         if (kmp.eq.2) rm2=0.5*rs   ! Hernquist
-         if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-         if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-         if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-         if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+         rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
         
          if(ifreeBeta.gt.0) rm2 = rbeta !rbeta free  
 
@@ -6497,16 +6867,13 @@ c       Biviano&Pizzuti model
 
         
          elseif (kani.eq.5) then
-            rm2=rs              ! NFW or other mass profiles
-            if (kmp.eq.2) rm2=0.5*rs ! Hernquist
-            if (kmp.eq.4.or.kmp.eq.11) rm2=1.521*rs ! Burkert
-            if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17) rm2=(2-dA3)*rs !gNFW
-            if (kmp.eq.18) rm2 = (2 - dA3) *rs !clustering DE gNFW
-            if (kmp.eq.16) rm2=dsqrt(2.0d0)*rs !Isothermal
+            rm2=rminus2(rs,dA3)       ! r_-2 of the mass profile
             !avoid unphyiscal values 
             if (rm2.lt.0) rm2=1e-4
             
-            b=(1.-1./(cbe*cbe))*(t-rm2)/(t+rm2)
+            bec=betaan(cbe)
+            if (bec.le.-1.) bec=-0.999d0 ! as in sr2int: beta(0)=-bec<1
+            b=bec*(t-rm2)/(t+rm2)
          else   ! Hansen+Moore
             rhm=rc ! use nu(r)
 cc            rhm=rs ! use rho(r)
@@ -6544,14 +6911,23 @@ ccc remove the above part after check done
 c
 c     bootstrap y -> yboo
 c
+!> \ingroup UTIL
+!> @brief Bootstrap resampling of a set of values with weights.
+!> @details Consecutive calls give different samples.
+!> @param[in] y REAL*8 array(ny), values
+!> @param[in] w REAL*8 array(ny), weights
+!> @param[out] yboo REAL*8 array(ny), resampled values
+!> @param[out] wboo REAL*8 array(ny), resampled weights
+!> @param[in] ny INTEGER*4, number of values (max 25000)
       subroutine boot(y,w,yboo,wboo,ny)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       dimension y(ny),w(ny),yboo(ny),wboo(ny),r(25000)
-      idum = 12234
+      save idum
+      data idum /12234/   ! the sequence must go on between the calls
       do j=1,ny
          r(j) = r_uniform_01(idum)
-         jj=nint((ny-1)*r(j)+1)
+         jj=min(int(ny*r(j))+1,ny)
          yboo(j)=y(jj)
          wboo(j)=w(jj)
       enddo
@@ -6560,10 +6936,15 @@ c
 
 c
 c
+!> \ingroup UTIL
+!> @brief Reorder an array according to a set of indices.
+!> @param[in] N INTEGER*4, number of elements (max 20000)
+!> @param[in,out] ARRAY REAL*8 array(N), values
+!> @param[in] INDX INTEGER*4 array(N), indices, e.g. from indexx()
       SUBROUTINE REORDR(N,ARRAY,INDX)
       implicit real*8 (a-h,l-m,o-z)
       DIMENSION ARRAY(N), INDX(N)
-      PARAMETER (NMAX=20000)
+      PARAMETER (NMAX=25000)
       REAL*8    HLP(NMAX)
       DO I=1,N
          HLP(I)=ARRAY(INDX(I))
@@ -6575,12 +6956,19 @@ c
       END 
 c
 c
+!> \ingroup UTIL
+!> @brief Indices which sort an array in increasing order
+!! (heapsort).
+!> @param[in] N INTEGER*4, number of elements
+!> @param[in] ARRIN REAL*8 array(N), values
+!> @param[out] INDX INTEGER*4 array(N), indices
       SUBROUTINE INDEXX(N,ARRIN,INDX)
       implicit real*8 (a-h,o-z)
       DIMENSION ARRIN(N),INDX(N)
       DO 11 J=1,N
         INDX(J)=J
 11    CONTINUE
+      IF (N.LT.2) RETURN
       L=N/2+1
       IR=N
 10    CONTINUE
@@ -6622,6 +7010,22 @@ c     compute the difference in 'projected mass'
 c     at the extreme of the radial range, for
 c     3 different Sigma(R) profiles
 c     
+!> \ingroup MAM
+!> @brief Normalization of the projected number density profile,
+!! i.e. the integral of 2*pi*R*N(R) between the minimum and maximum
+!! projected radii `rlow` and `rup` of the data.
+!> @details The model is given by `knfit`.
+!> @param[in] x REAL*8, scale radius rc [Mpc]
+!> @param[out] fnorm REAL*8, normalization
+!> @par Example of usage
+!> \code{.f90}
+!>      knfit=1
+!>      r200=1.41
+!>      rlow=0.05
+!>      rup=1.41
+!>      call sigmarnorm(0.3d0,fnorm)
+!>      write(*,*) fnorm
+!> \endcode
       subroutine sigmarnorm(x,fnorm)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -6639,14 +7043,14 @@ c     beta model
          if (rlow.gt.0) then
                fnlow=dlog(x*x+rlow*rlow)
             else
-               fnlow=0.
+               fnlow=dlog(x*x)
             endif
          else
             fnup=(1.+(rup/x)**2)**(1.+al)/(1.+al)
             if (rlow.gt.0) then
                fnlow=(1.+(rlow/x)**2)**(1.+al)/(1.+al)
             else
-               fnlow=0.
+               fnlow=1./(1.+al)
             endif
          endif
          fnorm=(fnup-fnlow)*pig*x*x
@@ -6733,6 +7137,16 @@ cc      write(*,*) ' rlow, rup ',rlow,rup
 c
 c     temp
 c
+!> \ingroup MAM
+!> @brief Radial and line-of-sight velocity dispersions at a given
+!! radius and at twice this radius.
+!> @details It needs the spline of the radial velocity dispersion.
+!> @param[in] t1 REAL*8, radius [Mpc]
+!> @param[out] sigrt1 REAL*8, radial dispersion at t1
+!> @param[out] sigrt2 REAL*8, radial dispersion at 2*t1
+!> @param[out] sigzt1t2 REAL*8, line-of-sight dispersion at r=2*t1
+!!   and R=t1
+!> @param[in] bec REAL*8, anisotropy beta
       subroutine temp(t1,sigrt1,sigrt2,sigzt1t2,bec)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -6773,7 +7187,7 @@ c
 c     Convert from cbe=beta' to bec=beta
 c     in the case of constant anisotropy
 c
-      bec=1.-1./(cbe*cbe)
+      bec=betaan(cbe)
       if (bec.ge.1.) bec=0.999d0 ! avoid unphysical values
 c
 c     sigma_z(R,r)
@@ -6787,6 +7201,12 @@ c
 c     compute the projected mass within the virial sphere
 c     for NFW model (App. B2 in MBM)
 c     
+!> \ingroup MAM
+!> @brief Projected mass inside the virial sphere for a NFW model
+!! (appendix B2 of Mamon, Biviano & Murante 2010), in units of the
+!! mass inside the scale radius.
+!> @param[in] rrr REAL*8, projected radius [Mpc]
+!> @param[out] vsmp REAL*8, projected mass
       subroutine virsphmassp(rrr,vsmp)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -6833,6 +7253,13 @@ c
 c
 c
 c
+!> \ingroup MAM
+!> @brief Universal surface density of interlopers in projected
+!! phase space, integrated in velocity and multiplied by x (Mamon,
+!! Biviano & Murante 2010).
+!> @param[in] x REAL*8, projected radius in units of the virial
+!!   radius
+!> @return surface density of the interlopers
       function sdint(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -6857,13 +7284,20 @@ c     that enters the 1st of eqs. A16 in Mamon & Lokas,
 c     using a recursive relation, see addendum in
 c     ML 2006 MNRAS, 370, 1582
 c
+!> \ingroup MAM
+!> @brief Incomplete beta function in the kernel for constant
+!! anisotropy, eq. (A16) in Mamon & Lokas (2005), computed with the
+!! recursive relation given in Mamon & Lokas (2006).
+!> @details The anisotropy is given by `cbe`.
+!> @param[in] x REAL*8, argument, between 0 and 1
+!> @return value of the incomplete beta function in the kernel
       function betairec(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       include 'paramsoptS.i'
       external gammarec
 
-      bec=1.-1./(cbe*cbe)
+      bec=betaan(cbe)
       if (bec.ge.1.) bec=0.999d0 ! avoid unphysical values
       a=bec+0.5d0
       b=0.5d0
@@ -6890,6 +7324,16 @@ c
 c     Subroutine for the computation of Max Lik
 c     with BOBYQA or NEWUOA
 c     
+!> \ingroup MCMC
+!> @brief Value of -log(L) of the kinematics (and of the BCG, if
+!! `kbcg=1` and `kbdt=1`) as a function of the vector of free
+!! parameters.
+!> @details It is the objective function of the BOBYQA and NEWUOA
+!! optimizers.
+!> @param[in] n INTEGER*4, number of free parameters
+!> @param[in] x REAL*8 array(n), free parameters, as decoded by
+!!   freepareva()
+!> @param[out] f REAL*8, -log(L)
       subroutine calfun(n,x,f)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -6930,6 +7374,7 @@ ccc 429  format(' In calfun: r200,rc,rs,cbe,tmass,L = ',5(f6.3,2x),f10.3)
       hz=h0*sqrt(omega0*(1.+za)**3+omegal)
       v200=10.*hz*r200
       
+      call setscreen()
       if (dabs(al).lt.0.0001) n1=1
       
       ngambm=nga
@@ -7046,7 +7491,7 @@ c     re-define rinfinity as the radius where v_z/sigma_r<0.1
 c     to avoid a problem in v_z=0
 c
                !if (kintd.eq.0) call rinf(rinfinity)
-               call rinf(rinfinity)
+c               call rinf(rinfinity) ! same limit as in vmaxlik
 c
 c     here I uses dqdag to handle peak singularities 
 c     that dqdagi does not handle 
@@ -7157,7 +7602,7 @@ c     to avoid a problem in v_z=0; if we require to consider the
 c     interloper contribution, rinfinity is set to 1 already
 
             !if (kintd.eq.0) call rinf(rinfinity)
-            call rinf(rinfinity)
+c            call rinf(rinfinity) ! same limit as in vmaxlik
 
 c     check the limits of the integral
 
@@ -7256,6 +7701,7 @@ c     ngambm galaxy probabilities)
 c     
 
       f=psum/wsum*ngambm
+      if (f.ne.f.or.dabs(f).gt.1.d30) f=1.d30
       if(kbcg.eq.1.and.kbdt.eq.1) then 
          rtbcg=20. !Max radius for the integration of the BCG integral
          
@@ -7270,6 +7716,14 @@ c
 c     function for the computation of Max Lik
 c     with POWELL
 c     
+!> \ingroup MCMC
+!> @brief Same as calfun(), as objective function of the POWELL
+!! optimizer.
+!> @details Parameters outside the allowed range are moved to the
+!! closest limit.
+!> @param[in] x REAL*8 array(11), free parameters, as decoded by
+!!   freepareva()
+!> @return -log(L)
       function func(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -7277,7 +7731,7 @@ c
 c     &     omegal=0.7,omega0=0.3)
       integer RKNOTS, VZKNOTS
       parameter (RKNOTS=10,VZKNOTS=6)
-      dimension x(9),rp(RKNOTS),vp(VZKNOTS),z(RKNOTS,VZKNOTS)
+      dimension x(11),rp(RKNOTS),vp(VZKNOTS),z(RKNOTS,VZKNOTS)
       dimension y2a(RKNOTS,VZKNOTS)
       dimension bsc(RKNOTS,VZKNOTS),xknot(13),yknot(9)
       dimension rmbm(25000),vmbm(25000),embm(25000),wmbm(25000)
@@ -7311,72 +7765,22 @@ c     Ninterp points logarithmically spaced between 0.001 and 20
       call freepareva(n,x,r200,rc,rs,cbe,tmass,screen,
      & dA3,cbe0,rbeta,rjaf,xmstar)
       
-      call CPU_TIME(start) !uses cpu time for the random generator seed
-      nst=int(1330*start, kind=8)
-      nseed = 123434789+(-1)**nst*nst
-      
-      
-      if(r200.gt.r2up.or.r200.lt.r2low) then
-c       write(*,*) 'Warning: best fit outside the prior range'
-c       write(*,*) 'redefine the best fit as the average value'
-       r200=(r2up-r2low)/2*(1+r_uniform_01 (nseed))
+c     parameters outside the limits are moved to the closest limit
+      if (kprmas.ne.1) then !otherwise limits are in log10 M200, c200
+       r200=min(max(r200,r2low),r2up)
+       rs=min(max(rs,rslow),rsup)
       endif
-      if(rs.gt.rsup.or.rs.lt.rslow) then
-c       write(*,*) 'Warning: best fit "rs" outside the prior range'
-c       write(*,*) 'redefine the best "rs" fit as the average value'
-       rs=(rsup-rslow)/2*(1+r_uniform_01 (nseed))
-      endif 
-      if(rc.gt.rcup.or.rc.lt.rclow) then
-c        write(*,*) 'Warning: best fit "rc" outside the prior range'
-c        write(*,*) 'redefine the best fit "rc" as the average value'
-        rc=(rcup-rclow)/2*(1+r_uniform_01 (nseed))
-      endif 
-      if(cbe.gt.bup.or.cbe.lt.blow) then
-c        write(*,*) 'Warning: best fit "beta" outside the prior range'
-c        write(*,*) 'redefine the best fit "beta" as the average value'
-        cbe=(bup-blow)/2*(1+r_uniform_01 (nseed))
-      endif 
-      if(tmass.gt.tmup.or.tmass.lt.tmlow) then
-c        write(*,*) 'Warning: best fit "tmass" outside the prior range'
-c        write(*,*) 'redefine the best fit "tmass" as the average value'
-        tmass=(tmup-tmlow)/2*(1+r_uniform_01 (nseed))
-      endif
-      if(screen.gt.scrup.or.screen.lt.scrlow) then
-       
-c       write(*,*) 'Warning: best fit "screen" outside the prior range'
-c       write(*,*) 'redefine the best fit "screen"  as the average value'
-       screen=(scrup-scrlow)/2*(1+r_uniform_01 (nseed))
-       write(*,*) scrnew
-      endif
-      if(cbe0.gt.cb0up.or.cbe0.lt.cb0low) then
-c        write(*,*) 'Warning: best fit "beta2" outside the prior range'
-c        write(*,*) 'redefine the best fit "beta2" as the average value'
-        cbe0=(cb0up-cb0low)/2*(1+r_uniform_01 (nseed))
-      endif 
-      if(rbeta.gt.rbetaup.or.rbeta.lt.rbetalow) then
-c        write(*,*) 'Warning: best fit "beta2" outside the prior range'
-c        write(*,*) 'redefine the best fit "beta2" as the average value'
-        rbeta=(rbetaup-rbetalow)/2*(1+r_uniform_01 (nseed))
-      endif       
-      if(rjaf.gt.rjaup.or.rjaf.lt.rjalow) then
-c        write(*,*) 'Warning: best fit "rjaffe" outside the prior range'
-c        write(*,*) 'redefine the best fit "rjaffe" as the average value'
-        rjaf=(cb0up-cb0low)/2*(1+r_uniform_01 (nseed))
-      endif 
-      
-      if(xmstar.gt.xmaup.or.xmstar.lt.xmalow) then
-c        write(*,*) 'Warning: best fit "M*/L" outside the prior range'
-c        write(*,*) 'redefine the best fit "M*/L" as the average value'
-        xmstar=(xmaup-xmalow)/2*(1.0d0+r_uniform_01 (nseed))
-      endif      
-      
-      
-      
-cc      if (cbe.le.0) then
-cc         write(*,*) x
-cc         write(*,*) cbe
-cc         stop
-cc      endif
+      rc=min(max(rc,rclow),rcup)
+      cbe=min(max(cbe,blow),bup)
+      tmass=min(max(tmass,tmlow),tmup)
+      screen=min(max(screen,scrlow),scrup)
+      dA3=min(max(dA3,dA3low),dA3up)
+      cbe0=min(max(cbe0,cb0low),cb0up)
+      rbeta=min(max(rbeta,rbetalow),rbetaup)
+      rjaf=min(max(rjaf,rjalow),rjaup)
+      xmstar=min(max(xmstar,xmalow),xmaup)
+      if (kaml.eq.1) cbe=rs
+      call setscreen()
 
       hz=h0*sqrt(omega0*(1.+za)**3+omegal)
       v200=10.*hz*r200
@@ -7457,6 +7861,7 @@ c     galaxies (kbsp=1)
 
          rmin=1.e12
          vmin=1.e12
+         eveave=0.d0
          rmax=-1.e12
          vmax=-1.e12
          do j=1,ngambm
@@ -7464,7 +7869,9 @@ c     galaxies (kbsp=1)
             if (abs(vmbm(j)).lt.vmin) vmin=abs(vmbm(j))
             if (rmbm(j).gt.rmax) rmax=rmbm(j)
             if (abs(vmbm(j)).gt.vmax) vmax=abs(vmbm(j))
+            eveave=eveave+embm(j)
          enddo
+         eveave=eveave/ngambm
 
          nr=rknots
          nv=vzknots
@@ -7486,6 +7893,7 @@ c     galaxies (kbsp=1)
             rj=rp(j)
             do i=1,nv
                vj=vp(i)
+               ej=eveave
                xmin=rj
                k=k+1
 c
@@ -7493,7 +7901,7 @@ c     re-define rinfinity as the radius where v_z/sigma_r<0.1
 c     to avoid a problem in v_z=0
 c
                !if (kintd.eq.0) call rinf(rinfinity)
-               call rinf(rinfinity)
+c               call rinf(rinfinity) ! same limit as in vmaxlik
 c
 c     here I uses dqdag to handle peak singularities 
 c     that dqdagi does not handle 
@@ -7596,6 +8004,7 @@ c     Use all the original data, no interpolation
          do j=1,ngambm
             rj=rmbm(j)
             vj=vmbm(j)
+            ej=embm(j)
             xmin=rj
 
 c     re-define rinfinity as the radius where v_z/sigma_r leq 0.1
@@ -7603,7 +8012,7 @@ c     to avoid a problem in v_z=0; if we require to consider the
 c     interloper contribution, rinfinity is set to 1 already
 
             !if (kintd.eq.0) call rinf(rinfinity)
-            call rinf(rinfinity)
+c            call rinf(rinfinity) ! same limit as in vmaxlik
 
 c     check the limits of the integral
 
@@ -7702,6 +8111,7 @@ c     ngambm galaxy probabilities)
 c     
    
       func=psum/wsum*ngambm
+      if (func.ne.func.or.dabs(func).gt.1.d30) func=1.d30
       
       if(kbcg.eq.1.and.kbdt.eq.1) then 
          rtbcg=20. !Max radius for the integration of the BCG integral
@@ -7716,6 +8126,25 @@ c
 c
 c
 
+!> \ingroup MCMC
+!> @brief Convert the vector of the free parameters used by the
+!! optimizers into the physical parameters.
+!> @details Most of them are explored in log10. Parameters which are
+!! not free are set to the guess values, and tied parameters to the
+!! corresponding relation.
+!> @param[in] nfreepar INTEGER*4, number of free parameters
+!> @param[in] freepar REAL*8 array(nfreepar), free parameters
+!> @param[out] r200new REAL*8, r200
+!> @param[out] rcnew REAL*8, scale radius of N(R)
+!> @param[out] rsnew REAL*8, scale radius of M(r)
+!> @param[out] cbnew REAL*8, cbe
+!> @param[out] tmassnew REAL*8, first MG parameter A1
+!> @param[out] scrnew REAL*8, second MG parameter A2
+!> @param[out] dA3new REAL*8, third parameter A3
+!> @param[out] cb0new REAL*8, cbe0
+!> @param[out] rbetanew REAL*8, rbeta
+!> @param[out] rjafnew REAL*8, Jaffe radius of the BCG
+!> @param[out] xmsnew REAL*8, mass-to-light ratio of the BCG
       subroutine freepareva(nfreepar,freepar,r200new,rcnew,rsnew,cbnew,
      &           tmassnew,scrnew,dA3new,cb0new,rbetanew,rjafnew,xmsnew)
       implicit real*8 (a-h,o-z)
@@ -7761,7 +8190,8 @@ c
          tmassnew=tmassg
       else
          ifp=ifp+1
-         if(kmp.ne.8) tmassnew=10.**freepar(ifp)
+         if(kmp.ne.8.and.kmp.ne.20) tmassnew=10.**freepar(ifp)
+         if(kmp.eq.20) tmassnew=freepar(ifp)
          if (kmody.eq.1.and.kmp.ne.8.or.kmp.eq.17) then !explore from 0 to 1 the range of parameter
          ! in the case of CS 
           
@@ -7799,6 +8229,7 @@ c
       else
          ifp=ifp+1
          dA3new=10.**freepar(ifp)
+         if(kmp.eq.20) dA3new=freepar(ifp)
       endif      
       if (ipar(11).eq.0) then
          rbetanew=rbetag
@@ -7811,7 +8242,8 @@ c
       else
          ifp=ifp+1
          scrnew=10.**freepar(ifp)
-         if (kmody.eq.1.and.kmp.ne.8) then !explore from 0 to 1 the range of parameter
+         if(kmp.eq.8.or.kmp.eq.20) scrnew=freepar(ifp)
+         if (kmody.eq.1.and.kmp.ne.8.or.kmp.eq.17) then !explore from 0 to 1 the range of parameter
          ! in the case of CS 
           if (freepar(ifp).lt.0) freepar(ifp)=dabs(freepar(ifp)) !avoid < 0
           if (freepar(ifp).ge.1) freepar(ifp)=1/freepar(ifp) !avoid >1
@@ -7841,41 +8273,43 @@ c
       end
   
 c************************************************************************
-!>   \addtogroup MOD Modified Gravity
-!>   \details This set of functions are used to compute some quantities needed 
-!! for the kinematic analysis in modified gravity
 
-!> \ingroup MOD 
       
+!> \ingroup MOD
+!> @brief Contribution of the chameleon field to the effective mass,
+!! for a NFW profile.
+!> @details Compute the effective mass due to chameleon field
+!! `Meff=Q/G *r**2 * dphidr` assuming a NFW density profile. Note
+!! that it has been generalized by dphibn. It requires the
+!! parameters in the COMMON block `paramsoptS.i`, in particular:
+!> - (effective) mass profile parameters: `r200, rs, tmass, screen`.
+!!   The background value of the field \f$ \phi_\infty \f$ is given by `tmass`, in
+!!   units of \f$ 10^{-5}c^2 \f$.
+!> - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
+!!   density parameters `Omegam, Olam`, redshift `za`
+!> - mass model `kmp`
+!> - exponential cutoff `ncutof`: if greater than 0, it sets a
+!!   cutoff to the fifth force.
+!>
+!> @param[in] x REAL*8, value at which the function is computed
+!> @return contribution of the field to the effective mass, in units
+!!   of \f$ M_{200} \f$
+!> @par Example of usage
+!> \code{.f90}
+!>      h0=70
+!>      Omegam=0.3
+!>      Olam=0.7
+!>      za=0.0
+!>      kmp=9
+!>      r200=1.2
+!>      rs=0.5
+!>      tmass=100.23
+!>      nhone=10
+!>      screen=0.3
+!>      write(*,*) dphidr(2.12d0)
+!> \endcode
+!> @author L. Pizzuti
       function dphidr(x) 
-!>   @author L. Pizzuti
-!>   @details  compute the effective mass due to chameleon field `Meff=Q/G *r**2 * dphidr`
-!!   assuming a NFW density profile. Note that it has been generalized by dphibn.
-!!  It requires the parameters in the COMMON block paramsoptS.i, in particular:
-!>  - (effective) mass profile parameters: `r200, rs, tmass, screen`. 
-!!  The background field value `tmass` is given by tmass (in unit of 1e-5)  
-!>  - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
-!!  density parameters `Omegam, Omegal`, redshift `za`                                 
-!>  - mass model `kmp` 
-!>  - exponential cutoff `ncutof`: if greater than 0, it sets a cutoff to the 
-!!  fifth force.
-!>   @param[in] x REAL*8, value at which the function is computed
-!>
-!>
-!>   Example of usage:
-!>   \code{.f}
-!>        
-!>       h0=70
-!>       Omegam=0.3
-!>       Omegal=0.7
-!>       kmp=9
-!>       r200=1.2
-!>       rs=0.5
-!>       tmass=100.23
-!>       nhone=10
-!>       screen=0.3
-!>       write(*,*) dphidr(2.12d0)
-!>  \endcode
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
 
@@ -7926,32 +8360,35 @@ c************************************************************************
        end 
 
 !modified gravity functions for other mass profiles ********************
-!> \ingroup MOD        
+!> \ingroup MOD
+!> @brief Contribution of the chameleon field to the effective mass,
+!! for a b-NFW profile.
+!> @details Computes `Meff=Q/G *r**2 * dphidr` (where phi is
+!! Phi/Mpl) for a chameleon field `Phi`, assuming a b-NFW mass
+!! density profile. It requires the parameter `ncutof` in the COMMON
+!! block `paramsoptS.i`, which sets an exponential cutoff to the
+!! fifth force if greater than 0.
+!> @param[in] x REAL*8, value at which the function is computed
+!> @param[in] rhos REAL*8, characteristic density [M_sun/Mpc**3]
+!> @param[in] rss REAL*8, scale radius of the density profile [Mpc]
+!> @param[in] b REAL*8, exponent of the b-NFW profile
+!> @param[in] Q REAL*8, Coupling of the field with matter
+!> @param[in] phinf REAL*8, background value of the scalar field
+!!   (units of c**2)
+!> @return contribution of the field to the effective mass [solar
+!!   masses]
+!> @par Example of usage
+!> \code{.f90}
+!>      rhos=1.2e15
+!>      rss=0.5
+!>      Q=1.23
+!>      Phinf=4.3e-5
+!>      ncutof = 1
+!>      b = 3
+!>      write(*,*) dphibn(2.12d0,rhos,rss,b,Q,phinf)
+!> \endcode
+!> @author L. Pizzuti
       function  dphibn(x,rhos,rss,b,Q,phinf) 
-!>   @author L. Pizzuti
-!>   @details  this function computes `Meff=Q/G *r**2 * dphidr` 
-!!   (where phi is Phi/Mpl) for a chameleon field `Phi`, assuming a
-!!   b-NFW mass density profile.
-!!  It requires the parameters `ncutof` in the COMMON block paramsoptS,
-!!  which set an exponential cutoff to the fifth force if greater than 0.
-!>   @param[in] x REAL*8, value at which the function is computed
-!>   @param[in] rhos REAL*8, characteristic density [M_sun/Mpc**3]
-!>   @param[in] rss  REAL*8  scale radius of the density profile [Mpc]
-!>   @param[in] b  REAL*8    exponent of the b-NFW profile
-!>   @param[in] Q  REAL*8    Coupling of the field with matter
-!>   @param[in] phinf  REAL*8    background value of the scalar field (units of c**2)
-!>
-!>   Example of usage:
-!>   \code{.f}
-!>        
-!>       rhos=1.2e15
-!>       rss=0.5
-!>       Q=1.23
-!>       Phinf=4.3e-5
-!>       ncutof = 1
-!>       b = 3
-!>       write(*,*) dphibn(2.12d0,rhos,rss,b,Q,phinf)
-!>  \endcode       
 
       
        implicit real*8 (a-h,o-z)
@@ -8018,38 +8455,40 @@ c          write(*,*) 'check'
         return  
        end
        
-!> \ingroup MOD        
+!> \ingroup MOD
+!> @brief Effective mass in chameleon gravity for a b-NFW profile,
+!! with outer exponent `eim` >= 2.
+!> @details It requires the parameters in the COMMON block
+!! `paramsoptS.i`, in particular:
+!> - (effective) mass profile parameters: `r200, rs, tmass, screen,
+!!   eim`. The background value of the field \f$ \phi_\infty \f$ is given by
+!!   `tmass`, in units of \f$ 10^{-5}c^2 \f$.
+!> - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
+!!   density parameters `Omegam, Olam`, redshift `za`
+!> - mass model `kmp`
+!> - number of steps in the second MG parameter `nhone`. If equal to
+!!   -1 it forces f(R) chameleon case.
+!>
+!> @param[in] x REAL*8, value at which the function is computed
+!> @return effective mass, in units of \f$ M_{200} \f$
+!> @par Example of usage
+!> \code{.f90}
+!>      h0=70
+!>      Omegam=0.3
+!>      Olam=0.7
+!>      za=0.0
+!>      kmp=9
+!>      r200=1.2
+!>      rs=0.5
+!>      tmass=100.23
+!>      nhone=10
+!>      screen=4.3
+!>      ncutof = 1
+!>      eim = 3
+!>      write(*,*) tM_bnfw_CS(2.12d0)
+!> \endcode
+!> @author L. Pizzuti
       function tM_bnfw_CS(x) 
-!>   @author L. Pizzuti
-!>   @details  compute the effective mass due to chameleon field for a
-!!   b-NFW mass density profile, which exponent is defined by `eim >=2`.
-!!  It requires the parameters in the COMMON block paramsoptS.i, in particular:
-!>  - (effective) mass profile parameters: `r200, rs, tmass, screen, eim`. 
-!!  The background field value `tmass` is given by tmass (in unit of 1e-5)  
-!>  - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
-!!  density parameters `Omegam, Omegal`, redshift `za`                                 
-!>  - mass model `kmp` 
-!>  - number of steps in the second MG parameter `nhone`. If equal to -1
-!!  it forces f(R) chameleon case.
-!>   @param[in] x REAL*8, value at which the function is computed
-!>
-!>
-!>   Example of usage:
-!>   \code{.f}
-!>        
-!>       h0=70
-!>       Omegam=0.3
-!>       Omegal=0.7
-!>       kmp=9
-!>       r200=1.2
-!>       rs=0.5
-!>       tmass=100.23
-!>       nhone=10
-!>       screen=4.3
-!>       ncutof = 1
-!>       eim = 3
-!>       write(*,*) tM_bnfw_CS(2.12d0)
-!>  \endcode       
         
        
        implicit real*8 (a-h,o-z)
@@ -8071,8 +8510,9 @@ c          write(*,*) 'check'
        
        dm200=100*hz**2/grav*r200**3
        !bnfw
-       if (eim.gt.2) then
-        b = int(eim)
+       !too close to 2 the general expressions are 0/0: use NFW
+       if (eim-2.0d0.gt.1.0d-4) then
+        b = eim
         f200=(c200+1)**(-b)*((c200+1.0)**b-b*c200*(c200+1)+c200**2-1.0)
         dma=dm200*(1.0d0 + (1 + cx)**(1 - b)*(-1.0d0 + cx - b*cx))/f200
         rhos=dm200*(b-1)*(b-2)/(4*pig*rs**3*f200)
@@ -8087,7 +8527,7 @@ c          write(*,*) 'check'
          endif
          dmtes =(dphir+dma)/dm200
         !nfw
-        else if (eim.eq.2.0d0) then
+        else if (dabs(eim-2.0d0).le.1.0d-4) then
          b = 2.0d0 !eim
          fac200=dlog(1+c200)-c200/(1+c200) 
          dma=(dlog(1+cx)-cx/(1+cx))/fac200
@@ -8101,8 +8541,8 @@ c          write(*,*) 'check'
          endif
          dmtes = dphir+dma  
                
-        else if (eim.lt.2) then
-         dmtes = 0.0d0
+        else
+         stop('ERROR: mNFW_GC requires eim >= 2')
         
         endif      
         !In MG-MAMPOSSt values should be in units of M200
@@ -8113,7 +8553,13 @@ c          write(*,*) 'check'
          
          
 ! ================ TEST FOR THE SCREENING VALUES ======================= 
-!> \ingroup MOD         
+!> \ingroup MOD
+!> @brief Analytic screening radius of the chameleon field for a NFW
+!! profile.
+!> @details The parameters are taken from the COMMON block
+!! `paramsoptS.i`.
+!> @param[out] xcs REAL*8, screening radius [Mpc], 0 if there is no
+!!   screening
       subroutine ScreenNFW(xcs)   
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -8140,31 +8586,35 @@ c          write(*,*) 'check'
         return 
         end
 c***********************************************************************      
+!> \ingroup MOD
+!> @brief Contribution of the chameleon field to the effective mass,
+!! for a gNFW profile.
+!> @details Computes `Meff=Q/G *r**2 * dphidr` (where phi is
+!! Phi/Mpl) for a chameleon field `Phi`, assuming a gNFW mass
+!! density profile. It requires the parameter `ncutof` in the COMMON
+!! block `paramsoptS.i`, which sets an exponential cutoff to the
+!! fifth force if greater than 0.
+!> @param[in] x REAL*8, value at which the function is computed
+!> @param[in] rhos REAL*8, characteristic density [M_sun/Mpc**3]
+!> @param[in] rss REAL*8, scale radius of the density profile [Mpc]
+!> @param[in] bgam REAL*8, inner slope of the gNFW profile (<2)
+!> @param[in] Q REAL*8, Coupling of the field with matter
+!> @param[in] phinf REAL*8, background value of the scalar field
+!!   (units of c**2)
+!> @return contribution of the field to the effective mass [solar
+!!   masses]
+!> @par Example of usage
+!> \code{.f90}
+!>      rhos=1.2e15
+!>      rss=0.5
+!>      Q=1.23
+!>      phinf=8.0e-4
+!>      ncutof = 1
+!>      bgam = 1.2
+!>      write(*,*) dphigNFW(2.12d0,rhos,rss,bgam,Q,phinf)
+!> \endcode
+!> @author L. Pizzuti
       function dphigNFW(x,rhos,rss,bgam,Q,phinf) 
-!>   @author L. Pizzuti
-!>   @details  this function computes `Meff=Q/G *r**2 * dphidr` 
-!!   (where phi is Phi/Mpl) for a chameleon field `Phi`, assuming a
-!!   gNFW mass density profile.
-!!  It requires the parameters `ncutof` in the COMMON block paramsoptS,
-!!  which set an exponential cutoff to the fifth force if greater than 0.
-!>   @param[in] x REAL*8, value at which the function is computed
-!>   @param[in] rhos REAL*8, characteristic density [M_sun/Mpc**3]
-!>   @param[in] rss  REAL*8  scale radius of the density profile [Mpc]
-!>   @param[in] bgam  REAL*8    exponent of the b-NFW profile
-!>   @param[in] Q  REAL*8    Coupling of the field with matter
-!>   @param[in] phinf  REAL*8    background value of the scalar field (units of c**2)
-!>
-!>   Example of usage:
-!>   \code{.f}
-!>        
-!>       rhos=1.2e15
-!>       rss=0.5
-!>       Q=1.23
-!>       Phinf=4.3e-5
-!>       ncutof = 1
-!>       bgam = 3
-!>       write(*,*) dphibn(2.12d0,rhos,rss,bgam,Q,phinf)
-!>  \endcode  
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
 
@@ -8222,35 +8672,38 @@ c***********************************************************************
       end
 
 c######=================================================================
+!> \ingroup MOD
+!> @brief Effective mass in chameleon gravity for a gNFW profile,
+!! with inner slope gamma = `dA3` (A3) smaller than 2.
+!> @details It requires the parameters in the COMMON block
+!! `paramsoptS.i`, in particular:
+!> - (effective) mass profile parameters: `r200, rs, tmass, screen,
+!!   dA3`. The background value of the field \f$ \phi_\infty \f$ is given by
+!!   `tmass`, in units of \f$ 10^{-5}c^2 \f$.
+!> - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
+!!   density parameters `Omegam, Olam`, redshift `za`
+!> - mass model `kmp`
+!>
+!> @param[in] x REAL*8, value at which the function is computed
+!> @return effective mass, in units of \f$ M_{200} \f$
+!> @par Example of usage
+!> \code{.f90}
+!>      h0=70
+!>      Omegam=0.3
+!>      Olam=0.7
+!>      za=0.0
+!>      kmp=15
+!>      r200=1.2
+!>      rs=0.5
+!>      tmass=100.23
+!>      nhone=10
+!>      screen=4.3
+!>      ncutof = 1
+!>      dA3 = 1.2
+!>      write(*,*) tM_gnfw_CS(2.12d0)
+!> \endcode
+!> @author L. Pizzuti
       function tM_gnfw_CS(x) 
-!>   @author L. Pizzuti
-!>   @details  compute the effective mass due to chameleon field for a
-!!   gNFW mass density profile, which exponent is defined by `dA3 <=2`.
-!!  It requires the parameters in the COMMON block paramsoptS.i, in particular:
-!>  - (effective) mass profile parameters: `r200, rs, tmass, screen, dA3`. 
-!!  The background field value `tmass` is given by tmass (in unit of 1e-5)  
-!>  - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
-!!  density parameters `Omegam, Omegal`, redshift `za`                                 
-!>  - mass model `kmp` 
-!>   @param[in] x REAL*8, value at which the function is computed
-!>
-!>
-!>   Example of usage:
-!>   \code{.f}
-!>        
-!>       h0=70
-!>       Omegam=0.3
-!>       Omegal=0.7
-!>       kmp=9
-!>       r200=1.2
-!>       rs=0.5
-!>       tmass=100.23
-!>       nhone=10
-!>       screen=4.3
-!>       ncutof = 1
-!>       dA3 = 1.2
-!>       write(*,*) tM_gnfw_CS(2.12d0)
-!>  \endcode       
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
 
@@ -8290,11 +8743,19 @@ c***********************************************************************
      
      
 
+!> \ingroup MCMC
+!> @brief Random number from a normal distribution (Box-Muller
+!! method).
+!> @details Original routine by J. Burkardt (GNU LGPL license).
+!> @param[in] a REAL*8, mean
+!> @param[in] b REAL*8, standard deviation
+!> @param[in,out] nseed INTEGER*4, seed
+!> @return random number
       function r_normal_ab ( a, b, nseed )
 
 !***********************************************************************
 
-!! R8_NORMAL_AB returns a scaled pseudonormal R8.
+! R8_NORMAL_AB returns a scaled pseudonormal R8.
 
 !  Discussion:
 
@@ -8338,11 +8799,16 @@ c***********************************************************************
          return
       end
 
+!> \ingroup MCMC
+!> @brief Random number from a uniform distribution in (0,1).
+!> @details Original routine by J. Burkardt (GNU LGPL license).
+!> @param[in,out] seed INTEGER*4, seed (it must not be 0)
+!> @return random number between 0 and 1
       function r_uniform_01 ( seed )
 
 !***********************************************************************
 
-!! R8_UNIFORM_01 returns a unit pseudorandom R8.
+! R8_UNIFORM_01 returns a unit pseudorandom R8.
 
 !  Discussion:
 
@@ -8435,6 +8901,28 @@ c***********************************************************************
        return
       end
 c***********************************************************************
+!> \ingroup MCMC
+!> @brief Propose a new point of the MCMC by a Gaussian random walk
+!! around the current one.
+!> @details The step is in the logarithm for r200, rc, rs, cbe,
+!! cbe0, rbeta and the BCG parameters. For chameleon models it is in
+!! \f$ 1-e^{-0.1\phi} \f$ (or in the logarithm of \f$ \phi \f$ if `nhone<=0` and `nLogP=0`) and
+!! in \f$ Q/(1+Q) \f$; it is linear for the parameters which can be negative.
+!! Parameters with sigma=0 are not changed.
+!> @param[in,out] r200new REAL*8, r200
+!> @param[in,out] rcnew REAL*8, scale radius of N(R)
+!> @param[in,out] rsnew REAL*8, scale radius of M(r)
+!> @param[in,out] cbnew REAL*8, cbe
+!> @param[in,out] tmassnew REAL*8, first MG parameter A1
+!> @param[in,out] scrnew REAL*8, second MG parameter A2
+!> @param[in,out] dA3new REAL*8, third parameter A3
+!> @param[in,out] cb0new REAL*8, cbe0
+!> @param[in,out] rbetanew REAL*8, rbeta
+!> @param[in,out] rjafnew REAL*8, Jaffe radius of the BCG
+!> @param[in,out] xmsnew REAL*8, mass-to-light ratio of the BCG
+!> @param[in] sigma REAL*8 array(npar), steps computed by sigmaeva()
+!> @param[in] npar INTEGER*4, number of parameters (11)
+!> @param[in,out] neseed INTEGER*4, seed of the random generator
       subroutine tranmod(r200new,rcnew,rsnew,cbnew,tmassnew,scrnew, !checkpoint
      &         dA3new,cb0new,rbetanew,rjafnew,xmsnew,sigma,npar,neseed)
      
@@ -8447,25 +8935,16 @@ c     a MCMC using a gaussian distribution with std sigma(nfreepar)
        include 'paramsoptS.i'  
        external r_normal_ab 
     
+c     r200 and rs are scale parameters: the walk is in ln(r200), ln(rs)
+c     for ALL the mass models, i.e. flat priors in log (see evalprior
+c     for priors which are linear in r200, rs)
        if (sigma(1).gt.0.0d0) then
-        
-        r200_old = r200new
-        if (kmp.le.6) then
-          almu = dlog(r200_old)
+          almu = dlog(r200new)
  11       zr2l=r_normal_ab (almu,sigma(1),neseed)
           r200new=dexp(zr2l)
-          
           !To avoid very small, unphysical values when running assumig
           !Gaussian Priors, a lower limit of r200min = 0.1 r200g is set
           if (ipriorGauss.eq.1 .and. r200new.le.0.1d0*r200g) goto 11
-          
-        else
- 10       r200new = dabs(r_normal_ab (r200_old,sigma(1),neseed))
-        
-          !To avoid very small, unphysical values when running assumig
-          !Gaussian Priors, a lower limit of r200min = 0.1 r200g is set
-          if (ipriorGauss.eq.1 .and. r200new.le.0.1d0*r200g) goto 10
-        endif
        endif
 
        if (sigma(2).gt.0.0d0) then
@@ -8476,40 +8955,20 @@ c     a MCMC using a gaussian distribution with std sigma(nfreepar)
        endif
        
        if (sigma(3).gt.0.0d0) then
-        rs_old = rsnew
-        if (kmp.le.6) then
-          alrs = dlog(rs_old)
+          alrs = dlog(rsnew)
  13       zrsl=r_normal_ab (alrs,sigma(3),neseed)
           rsnew=dexp(zrsl)
           !To avoid very small, unphysical values when running assumig
           !Gaussian Priors, a lower limit of rsmin = 0.05 Mpc is set
           if (ipriorGauss.eq.1 .and. rsnew.le.0.05d0) goto 13
-        else
- 12       rsnew=dabs(r_normal_ab (rs_old,sigma(3),neseed))
-         !To avoid very small, unphysical values when running assumig
-         !Gaussian Priors, a lower limit of rsmin = 0.05 Mpc is set
-          if (ipriorGauss.eq.1 .and. rsnew.le.0.05d0) goto 12
-        endif
        endif
-        
-       !Anisotropy parameter at infinity
+
        if (sigma(4).gt.0.0d0) then
         cb_old = cbnew
         alcb = dlog(cb_old)
         zcbl =r_normal_ab (alcb,sigma(4),neseed)
         cbnew=dexp(zcbl)
-        !case of gT or gOM:
-        if (kani == 41 .or. kani == 21 .or. kani == 8) then
-         if (cbnew <= 0.4d0) then
-            do itry = 1, 100
-                zcbl  = r_normal_ab(log(max(cbnew,1.0d-12)), sigma(4), 
-     &           neseed)
-                cbnew = exp(zcbl)
-                if (cbnew > 0.4d0) exit
-             end do
-            if (cbnew <= 0.4d0) cbnew = 0.5d0   ! fallback finale
-         endif
-        endif
+        !(small cbe is safe: beta is limited in betaan)
        
        endif
        
@@ -8517,19 +8976,8 @@ c     a MCMC using a gaussian distribution with std sigma(nfreepar)
        if (sigma(7).gt.0.0d0) then
         cb0_old = cb0new
         alcb0 = dlog(cb0_old)
-        zcb0l =r_normal_ab (alcb0,sigma(4),neseed)
+        zcb0l =r_normal_ab (alcb0,sigma(7),neseed)
         cb0new=dexp(zcb0l)
-        !case of gT or gOM:
-        !avoid very small values of beta which makes the integral overflow
-        if (cb0new <= 0.4d0) then
-            do itry = 1, 100
-                zcb0l  = r_normal_ab(log(max(cb0new,1.0d-12)), sigma(4), 
-     &           neseed)
-                cb0new = exp(zcb0l)
-                if (cb0new > 0.4d0) exit
-             end do
-            if (cb0new <= 0.4d0) cb0new = 0.5d0   ! fallback finale
-        endif
        endif
 
        
@@ -8545,24 +8993,12 @@ c     a MCMC using a gaussian distribution with std sigma(nfreepar)
        !****************************************************
     
        if (sigma(10) > 0.0d0) then
-        ! special case if A3 = gamma gNFW
+        ! A3 = gamma of the gNFW: linear walk. Unphysical values are 
+        ! rejected in evalprior: drawing them again here would not give
+        ! a flat prior close to the limits 0 and 2
         !=============================================================
-        if (kmp.eq.10 .or. kmp.eq.17 .or. kmp.eq.18) then
-         
-            imaxtry = 50   ! massimo numero di tentativi
-
-            do itry = 1, imaxtry
-                dA3new = r_normal_ab(dA3new, sigma(10), neseed)
-
-                ! only physical values 0 < gamma < 2
-                if (dA3new > 0.0d0 .and. dA3new < 2.0d0) exit
-            end do
-
-            ! after imaxtry trials, fallback
-            if (dA3new <= 0.0d0 .or. dA3new >= 2.0d0) then
-                dA3new = min(1.5d0, max(0.5d0, dA3g))  ! safety value
-            endif
-        
+        if (kmp.eq.10.or.kmp.eq.15.or.kmp.eq.17.or.kmp.eq.18) then
+            dA3new = r_normal_ab(dA3new, sigma(10), neseed)
         else if (kmp.eq.13) then
             dA3new = dabs(r_normal_ab((dA3new), sigma(10), neseed))
         else if (kmp.eq.20) then !linear exploration of log(p) in Galileon Veinsthein screening
@@ -8801,6 +9237,10 @@ c
 
 
 C       TEST REFLECTION
+!> \ingroup MCMC
+!> @brief Reflect a number at the boundaries of the interval [0,1].
+!> @param[in] u REAL*8, input value
+!> @return value inside [0,1]
         double precision function reflect01(u)
           implicit none
           double precision, intent(in) :: u
@@ -8814,6 +9254,12 @@ C       TEST REFLECTION
           reflect01 = x
         end function reflect01
         
+!> \ingroup MCMC
+!> @brief Reflect a number at the boundaries of the interval [a,b].
+!> @param[in] x REAL*8, input value
+!> @param[in] a REAL*8, lower limit
+!> @param[in] b REAL*8, upper limit
+!> @return value inside [a,b]
         double precision function reflect_ab(x, a, b)
           implicit none
           double precision, intent(in) :: x, a, b
@@ -8828,12 +9274,14 @@ C       TEST REFLECTION
         end function reflect_ab
 
 
-
-
-
+!> \ingroup MCMC
+!> @brief Set the steps of the random walk of the MCMC. They are a
+!! fraction of the width of the allowed range (span()), zero for the
+!! parameters which are not free (`ipar=0`).
+!> @param[in] nparr INTEGER*4, number of parameters (11)
+!> @param[out] sigma REAL*8 array(nparr), steps in the order: r200,
+!!   rc, rs, cbe, A1, A2, cbe0, rjaf, xmstar, A3, rbeta
       subroutine sigmaeva(nparr,sigma)
-!> evaluate the sigma values for the MCMC exploring based on the free 
-!>  parameters in the MAMPOSSt subroutine      
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
        parameter (pig=3.1415926535d0,iga=25000,
@@ -8850,8 +9298,8 @@ C       TEST REFLECTION
          if(kmp.lt.6) sigma(1)=0.05 !if no MG, less degeneracy, smaller step
          
          if (kpro.eq.1) then
-          sigma(1)=(dlog(r2up)-dlog(r2low))*0.05d0
-          if (kbdt.eq.1) sigma(1)=(dlog(r2up)-dlog(r2low))*0.01d0
+          sigma(1)=span(r2up,r2low)*0.05d0
+          if (kbdt.eq.1) sigma(1)=span(r2up,r2low)*0.01d0
          endif
          
       endif
@@ -8862,8 +9310,8 @@ C       TEST REFLECTION
       else
          sigma(10)=0.05d0
          if (kpro.eq.1) then
-           sigma(10)=(dlog(dA3up)-dlog(dA3low))*0.04d0
-           if (kbdt.eq.1) sigma(10)=(dlog(dA3up)-dlog(dA3low))*0.01d0
+           sigma(10)=span(dA3up,dA3low)*0.04d0
+           if (kbdt.eq.1) sigma(10)=span(dA3up,dA3low)*0.01d0
            if (kmp.eq.13.or.kmp.eq.20) then
             sigma(10)=((dA3up)-(dA3low))*0.04d0
            endif
@@ -8877,8 +9325,8 @@ C       TEST REFLECTION
       else
          sigma(2)=0.1
          if (kpro.eq.1) then
-          sigma(2)=(dlog(rcup)-dlog(rclow))*0.05d0
-          if (kbdt.eq.1) sigma(2)=(dlog(rcup)-dlog(rclow))*0.01d0
+          sigma(2)=span(rcup,rclow)*0.05d0
+          if (kbdt.eq.1) sigma(2)=span(rcup,rclow)*0.01d0
          endif
       endif
       !rs
@@ -8888,18 +9336,26 @@ C       TEST REFLECTION
       else
          sigma(3)=0.03
          if (kpro.eq.1) then
-          sigma(3)=(dlog(rsup)-dlog(rslow))*0.05d0
-          if (kbdt.eq.1) sigma(3)=(dlog(rsup)-dlog(rslow))*0.01d0
+          sigma(3)=span(rsup,rslow)*0.05d0
+          if (kbdt.eq.1) sigma(3)=span(rsup,rslow)*0.01d0
          endif
       endif
       !cbe
+c     limits given in log10(M200) and log10(c200)
+      if (kprmas.eq.1.and.kpro.eq.1) then
+         stp=0.05d0
+         if (kbdt.eq.1) stp=0.01d0
+         if (ipar(1).ne.0) sigma(1)=(r2up-r2low)*dlog(10.d0)/3*stp
+         if (ipar(3).ne.0) sigma(3)=(rsup-rslow)*dlog(10.d0)*stp
+      endif
+
       if (ipar(4).eq.0) then
          sigma(4)=0.0
       else
          sigma(4)=0.04
          if (kpro.eq.1) then
-          sigma(4)=(dlog(bup)-dlog(blow))*0.05d0
-          if (kbdt.eq.1) sigma(4)=(dlog(bup)-dlog(blow))*0.01d0
+          sigma(4)=span(bup,blow)*0.05d0
+          if (kbdt.eq.1) sigma(4)=span(bup,blow)*0.01d0
          endif
        
       endif
@@ -8921,8 +9377,9 @@ C       TEST REFLECTION
             if (kmp.eq.18) dfact = 0.01d0 
             if (kmp.eq.13) dfact = 0.01d0
           endif
-          sigma(5)=(dlog(tmup)-dlog(tmlow))*dfact
+          sigma(5)=span(tmup,tmlow)*dfact
           !In the case of RG or Galileon VS (which is already log), explore in linear space
+          if (kmp.eq.8) sigma(5)=(tmup-tmlow)*dfact !linear walk
           if (kmp.eq.13.or.kmp.eq.20) then
              dfact = 0.01d0
              sigma(5)=((tmup)-(tmlow))*dfact
@@ -8940,7 +9397,7 @@ C       TEST REFLECTION
          endif
 
       endif
-       !!!!
+       !
       !second MG parameter
       if (ipar(6).eq.0) then
          
@@ -8957,7 +9414,8 @@ C       TEST REFLECTION
            dfact = 0.005d0
            sigma(6)=((scrup)-(scrlow)) * dfact 
           else
-           sigma(6)=(dlog(scrup)-dlog(scrlow))* dfact 
+           sigma(6)=span(scrup,scrlow)* dfact 
+           if (kmp.eq.8) sigma(6)=(scrup-scrlow)*dfact !linear walk
           endif 
           if (kmody.eq.1.or.kmp.eq.17) sigma(6) = 0.08d0 !In this case it shoud run from
                                             ! 0 to 1
@@ -8971,8 +9429,8 @@ C       TEST REFLECTION
       else
          sigma(7)=0.04
          if (kpro.eq.1) then
-          sigma(7)=(dlog(cb0up)-dlog(cb0low))*0.05d0
-          if (kbdt.eq.1) sigma(7)=(dlog(cb0up)-dlog(cb0low))*0.02d0
+          sigma(7)=span(cb0up,cb0low)*0.05d0
+          if (kbdt.eq.1) sigma(7)=span(cb0up,cb0low)*0.02d0
          endif
       endif
       !rjaffe
@@ -8981,7 +9439,7 @@ C       TEST REFLECTION
       else
          sigma(8)=0.04
          if (kpro.eq.1) then
-          sigma(8)=(dlog(rjaup)-dlog(rjalow))*0.05d0
+          sigma(8)=span(rjaup,rjalow)*0.05d0
          endif
       endif
       !xmstar
@@ -8990,8 +9448,8 @@ C       TEST REFLECTION
       else
          sigma(9)=0.04
          if (kpro.eq.1) then
-          sigma(9)=(dlog(xmaup)-dlog(xmalow))*0.01d0
-          if (kmp.eq.13) sigma(9)=(dlog(xmaup)-dlog(xmalow))*0.01d0
+          sigma(9)=span(xmaup,xmalow)*0.01d0
+          if (kmp.eq.13) sigma(9)=span(xmaup,xmalow)*0.01d0
          endif 
       endif
       !Rbeta parameter (Work in progress!!)
@@ -9000,21 +9458,37 @@ C       TEST REFLECTION
       else
          sigma(11)=0.03
          if (kpro.eq.1) then
-          sigma(11)=(dlog(rbetaup)-dlog(rbetalow))*0.05d0
-          if (kbdt.eq.1) sigma(11)=(dlog(rbetaup)-dlog(rbetalow))*0.01d0
+          sigma(11)=span(rbetaup,rbetalow)*0.05d0
+          if (kbdt.eq.1) sigma(11)=span(rbetaup,rbetalow)*0.01d0
          endif
       endif
 
       return
       end
 c************* prior function for the mcmc run *************************
+!> \ingroup MCMC
+!> @brief Flat prior: 0 if all the parameters are inside the limits
+!! given in `pars_test.txt`, -infinity otherwise.
+!> @details If the lensing is given as an external chain
+!! (`naddlens=1`) the limits on r200 and rs are not applied.
+!> @param[in] x REAL*8, r200 [Mpc], or log10(M200) if `kprmas=1`
+!> @param[in] y REAL*8, rc [Mpc]
+!> @param[in] z REAL*8, rs [Mpc], or log10(c200) if `kprmas=1`
+!> @param[in] q REAL*8, cbe
+!> @param[in] w REAL*8, first MG parameter A1
+!> @param[in] s REAL*8, second MG parameter A2
+!> @param[in] da REAL*8, third parameter A3
+!> @param[in] b2 REAL*8, cbe0
+!> @param[in] rb REAL*8, rbeta [Mpc]
+!> @param[in] rj REAL*8, Jaffe radius of the BCG [Mpc]
+!> @param[in] xma REAL*8, mass-to-light ratio of the BCG
+!> @param[out] pout REAL*8, log(prior)
       subroutine priord(x,y,z,q,w,s,da,b2,rb,rj,xma,pout) 
       !(r200n,rcn,rsn,cbn,tmassn,scrn,beta2n,pout1)
       USE ieee_arithmetic
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       
-      external fmg
       include 'paramsoptS.i'
 
         IF (ieee_support_inf(rinf)) THEN
@@ -9047,7 +9521,7 @@ c************* prior function for the mcmc run *************************
          return
         endif
         
-        if(kbg.eq.1.or.kmp.eq.13) then
+        if(kbcg.eq.1.or.kmp.eq.13) then
          if (rj.lt.0.01.or.rj.gt.1.00) then
           pout=rinf
           return
@@ -9133,6 +9607,10 @@ c ======================================================================
              return
             endif
           else 
+            if (w.le.0.d0) then
+             pout=rinf
+             return
+            endif
             dlw = dlog10(w)
             if (dlw.gt.dlog10(tmup).or.dlw.lt.dlog10(tmlow)) then
              pout=rinf
@@ -9183,49 +9661,32 @@ c ======================================================================
         return
        endif
        
-       ! CHECK SOMETHING IS GOING ON HERE!!!! ==========================
-       icoun=0
-       if (kmp.eq.8) then
-       !in this model masses can be negative. In this case the sample
-       !is automatically discharged
-       fac200=1./(dlog(1.d0+x/z)-(x/z)/(1.d0+x/z))
-         do i=1,4000
-            t=0.01*i
-            
-            abey=w*t*t*(z-t)/(z+t)**3
-            xm=((dlog(1.d0+t/rs)-t/z/(1.d0+t/rs))+abey/4)*fac200
-            
-            if (fmg(t,w,s).lt.0.or.xm.lt.0) icoun=icoun+1
-         enddo
-         if (icoun.gt.0) pout=rinf
-        endif
        end
 
 
-      
-
 c =========== GAUSSIAN PRIOR =========================================== 
-!> \ingroup MAM     
+!> \ingroup MCMC
+!> @brief Multivariate Gaussian prior on the free parameters.
+!> @details Computes the multivariate Gaussian prior for the set of
+!! input free parameters. It requires the definition of kmp and of
+!! all the bounds in input_pars. For each parameter, the mean is
+!! given by 0.5*(xlow +xup) and the std by 0.5*(xup - xlow), so that
+!! the limits are at 1 sigma from the mean.
+!> @param[in] x value of r200 (log10(M200) if kprmas=1)
+!> @param[in] y value of rc
+!> @param[in] z value of rs (log10(c200) if kprmas=1)
+!> @param[in] q value of cbe
+!> @param[in] w value of tmass
+!> @param[in] s value of screening
+!> @param[in] da value of A3
+!> @param[in] b2 value of cbe0
+!> @param[in] rb value of rbeta
+!> @param[in] rj value of rjaffe
+!> @param[in] xma value of xmstar
+!> @param[out] pout value of the log probability
+!> @author L. Pizzuti
       subroutine priorG(x,y,z,q,w,s,da,b2,rb,rj,xma,pout) 
-!>  @author L. Pizzuti      
-!>  @details This subroutine computes the multivariate Gaussian prior 
-!!  for the set of input free parameters.
-!!  It requires the definition of kmp and of all the bounds in input_pars.
-!>  For each parameter, the mean is given by 0.5*(xlow +xup) and the std
-!!  by 0.5*(xup - xup).
-!>   @param[in] x  value of r200
-!>   @param[in] y value of rc
-!>   @param[in] z value of rs
-!>   @param[in] q value of cbe
-!>   @param[in] w value of tmass
-!>   @param[in] s value of screening
-!>   @param[in] da value of A3
-!>   @param[in] b2 value of cbe0
-!>   @param[in] rb value of rbeta
-!>   @param[in] rj value of rjaffe
-!>   @param[in] xma value of xmstar
 
-!>   @param[out] pout value of the log probability
 
       USE ieee_arithmetic
       implicit real*8 (a-h,o-z)
@@ -9281,7 +9742,7 @@ c =========== GAUSSIAN PRIOR ===========================================
         
       !compute log prior for rbeta
       rbmean = 0.5 * (rbetalow + rbetaup)
-      rbsig = 0.5 * (rbetalow - rbetaup)
+      rbsig = 0.5 * (rbetaup - rbetalow)
 
       if (rbsig.eq.0) then 
        dlogprb = 0.0d0
@@ -9339,7 +9800,7 @@ c =========== GAUSSIAN PRIOR ===========================================
        dlogptm = -0.5 * ((w - tmean) / tmsig) ** 2
      &           - dlog(tmsig) - 0.5 * dlog(2.0 * pig)   
       
-       if (w.lt.0.0.and.kmp.ne.8) then
+       if (w.lt.0.0.and.kmp.ne.8.and.kmp.ne.20) then
        !tmass cannot be negative  
         pout = rinf
         return
@@ -9395,14 +9856,15 @@ c =========== GAUSSIAN PRIOR ===========================================
        dlogpsc = -0.5 * ((s - scmean) / scsig) ** 2
      &           - dlog(scsig) - 0.5 * dlog(2.0 * pig)
 
-       if (s.lt.0.0.and.kmp.ne.8) then
+       if (s.lt.0.0.and.kmp.ne.8.and.kmp.ne.13.and.kmp.ne.18
+     &     .and.kmp.ne.20) then
         !screen cannot be negative  
         pout = rinf
         return
        endif 
       endif
       pout1 = dlogpr2 + dlogpbt + dlogpb2 + dlogprs + dlogprc 
-      pout2 = dlogpsc + dlogpda + dlogpxma + dlogprj + dlogptm 
+      pout2 = dlogpsc + dlogpda + dlogpxma + dlogprj + dlogptm + dlogprb
       
       !total log probability
       pout = pout1+pout2
@@ -9410,6 +9872,14 @@ c =========== GAUSSIAN PRIOR ===========================================
       end 
        
 c     criteria for acceptance in the MCMC run
+!> \ingroup MCMC
+!> @brief Metropolis-Hastings criterion: a point is accepted if its
+!! log-probability is larger than the current one, or with
+!! probability exp(x_new-x) otherwise.
+!> @param[in] x REAL*8, log-probability of the current point
+!> @param[in] x_new REAL*8, log-probability of the proposed point
+!> @param[out] eval LOGICAL*4, .True. if the point is accepted
+!> @param[in,out] nseed INTEGER*4, seed of the random generator
        subroutine acceptance(x, x_new,eval,nseed)
         implicit real*8 (a-h,o-z)
         implicit integer*4 (i-n)
@@ -9435,37 +9905,28 @@ c     criteria for acceptance in the MCMC run
 
 c***********************************************************************
 c Lensing Monte Carlo for Beyond Horndeski models **********************       
-       
-
-
-!>   \addtogroup WL Lensing Simulation
-!>   @details This set of routines and functions are needed to
-!!    compute the lensing
-!!    likelihood in Vainsthein screening and Chameleon screening
 
 
 !> \ingroup WL
+!> @brief Projected surface density of a NFW profile in DHOST
+!! gravity.
+!> @details Computes the analytic expression for the radial
+!! dependence of the projected surface density of a NFW profile in
+!! DHOST gravity \f$ f_\text{mg}(x,Y_1,Y_2) \f$, defined by \f$ \Sigma_\text{mg}(R)=2\rho_\text{s}\,r_\text{s}\times f_\text{mg} \f$. The expression has been
+!! obtained by integrating eq. (36) with the surface density (41) in
+!! Pizzuti et al. (2021).
+!> @param[in] x dimensionless radius \f$ x=r/r_\text{s} \f$
+!> @param[in] ya first modified gravity parameter
+!> @param[in] yb second modified gravity parameter
+!> @return \f$ f_\text{mg} \f$, dimensionless
+!> @par Example of usage
+!> \code{.f90}
+!>      ya=0.5d0
+!>      yb=-2.0d0
+!>      write(*,*) fmg(1.2d0,ya,yb)
+!> \endcode
+!> @author L. Pizzuti
         function fmg(x,ya,yb)
-!>  @author L. Pizzuti      
-!>  @details This function computes the analytic expression 
-!!  for the radial dependence of the projected surface density
-!!  of a NFW profile in DHOST
-!!  gravity \f$ f_\text{mg}(x,Y_1,Y_2) \f$, defined by
-!!  \f$ \Sigma_\text{mg}(R)=2\rho_\text{s}\,r_\text{s}\times f_\text{mg} \f$.
-!>  The expression has been obtained by integrating eq. (36) with the surface
-!!  density (41) in Pizzuti et al. (2021).
-!>
-!>   @param[in] x  dimensionless radius \f$ x=r/r_\text{s} \f$
-!>   @param[in] ya first modified gravity parameter
-!>   @param[in] yb second modifed gravity parameter
-!>
-!>   Example of usage:
-!>
-!>   \code{.f}
-!>   ya=0.5d0
-!>   yb=-2.0d0
-!>   write(*,*) fmg(1.2d0,ya,yb)
-!>   \endcode
           implicit real*8 (a-h,o-z)
           implicit integer*4 (i-n)
     !effective polynomials (Pizzuti et al., 2021)
@@ -9493,6 +9954,12 @@ c Lensing Monte Carlo for Beyond Horndeski models **********************
 c***********************************************************************
 ccontribution of the modified gravity average surface density profile
 cfactor rs already included
+!> \ingroup WL
+!> @brief Integrand of gmg().
+!> @details The radius `Rx` and the coefficients `Aa, Bb` are set in
+!! the COMMON block by gmg().
+!> @param[in] w REAL*8, integration variable
+!> @return value of the integrand
         function ftoint(w)
           implicit real*8 (a-h,o-z)
           implicit integer*4 (i-n)
@@ -9506,27 +9973,25 @@ cfactor rs already included
           end
 
 !> \ingroup WL
+!> @brief Mean projected surface density inside a radius, for a NFW
+!! profile in DHOST gravity.
+!> @details Computes the expression for the radial dependence of the
+!! mean projected surface density of a NFW profile in DHOST gravity
+!! \f$ g_\text{mg}(x,Y_1,Y_2) \f$, defined by \f$ \bar\Sigma_\text{mg}(<R)=2\rho_\text{s}\,r_\text{s}\times g_\text{mg} \f$. The expression has been obtained by
+!! integrating eq. (37) with the surface density (41) in Pizzuti et
+!! al. (2021).
+!> @param[in] x dimensionless radius \f$ x=r/r_\text{s} \f$
+!> @param[in] ya first modified gravity parameter
+!> @param[in] yb second modified gravity parameter
+!> @return \f$ g_\text{mg} \f$, dimensionless
+!> @par Example of usage
+!> \code{.f90}
+!>      ya=0.5d0
+!>      yb=-2.0d0
+!>      write(*,*) gmg(1.2d0,ya,yb)
+!> \endcode
+!> @author L. Pizzuti
         function gmg(x,ya,yb)
-!>  @author L. Pizzuti      
-!>  @details This function computes the expression 
-!!  for the radial dependence of the projected mass density
-!!  of a NFW profile in DHOST
-!!  gravity \f$ g_\text{mg}(x,Y_1,Y_2) \f$, defined by
-!!  \f$ M_\text{P,mg}(R)=2\rho_\text{s}\,r_\text{s}\times g_\text{mg} \f$.
-!>  The expression has been obtained by integrating eq. (37) with the surface
-!!  density (41) in Pizzuti et al. (2021).
-!>
-!>   @param[in] x  dimensionless radius \f$ x=r/r_\text{s} \f$
-!>   @param[in] ya first modified gravity parameter
-!>   @param[in] yb second modifed gravity parameter
-!>
-!>   Example of usage:
-!>
-!>   \code{.f}
-!>   ya=0.5d0
-!>   yb=-2.0d0
-!>   write(*,*) gmg(1.2d0,ya,yb)
-!>   \endcode
           
         
           implicit real*8 (a-h,o-z)
@@ -9553,19 +10018,18 @@ cfactor rs already included
 
 
 !> \ingroup WL
+!> @brief Projected surface density of a NFW profile in GR.
+!> @details Computes the analytic expression for the radial
+!! dependence of the projected surface density of a NFW profile in
+!! GR. \f$ f_\text{NFW}(x) \f$, defined by \f$ \Sigma_\text{NFW}(R)=2\rho_\text{s}\,r_\text{s}\times f_\text{NFW} \f$. See e.g. Bartelmann (1996).
+!> @param[in] x dimensionless radius \f$ x=r/r_\text{s} \f$
+!> @return \f$ f_\text{NFW} \f$, dimensionless
+!> @par Example of usage
+!> \code{.f90}
+!>      write(*,*) f_nfw(1.2d0)
+!> \endcode
+!> @author L. Pizzuti
         function f_nfw(x)
-!>  @author L. Pizzuti      
-!>  @details This function computes the analytic expression 
-!!  for the radial dependence of the projected surface density
-!!  of a NFW profile in GR.
-!!  \f$ f_\text{NFW}(x) \f$, defined by
-!!  \f$ \Sigma_\text{NFW}(R)=2\rho_\text{s}\,r_\text{s}\times f_\text{NFW} \f$.
-!>  See e.g. Bartelmann (1996).
-!>   @param[in] x  dimensionless radius \f$ x=r/r_\text{s} \f$
-!>   Example of usage:
-!>   \code{.f}
-!>   write(*,*) f_nfw(1.2d0)
-!>   \endcode
          
           implicit real*8 (a-h,o-z)
           implicit integer*4 (i-n)
@@ -9584,19 +10048,19 @@ cfactor rs already included
 
 
 !> \ingroup WL
+!> @brief Mean projected surface density inside a radius, for a NFW
+!! profile in GR.
+!> @details Computes the analytic expression for the radial
+!! dependence of the mean projected surface density of a NFW profile
+!! in GR. \f$ g_\text{NFW}(x) \f$, defined by \f$ \bar\Sigma_\text{NFW}(<R)=2\rho_\text{s}\,r_\text{s}\times g_\text{NFW} \f$. See e.g. Bartelmann (1996).
+!> @param[in] x dimensionless radius \f$ x=r/r_\text{s} \f$
+!> @return \f$ g_\text{NFW} \f$, dimensionless
+!> @par Example of usage
+!> \code{.f90}
+!>      write(*,*) g_nfw(1.2d0)
+!> \endcode
+!> @author L. Pizzuti
         function g_nfw(x)
-!>  @author L. Pizzuti      
-!>  @details This function computes the analytic expression 
-!!  for the radial dependence of the projected mass density
-!!  of a NFW profile in GR.
-!!  \f$ g_\text{NFW}(x) \f$, defined by
-!!  \f$ \M_\text{P,NFW}(R)=2\rho_\text{s}\,r_\text{s}\times g_\text{NFW} \f$.
-!>  See e.g. Bartelmann (1996).
-!>   @param[in] x  dimensionless radius \f$ x=r/r_\text{s} \f$
-!>   Example of usage:
-!>   \code{.f}
-!>   write(*,*) g_nfw(1.2d0)
-!>   \endcode
           implicit real*8 (a-h,o-z)
           implicit integer*4 (i-n)
           include 'paramsoptS.i'        
@@ -9615,6 +10079,13 @@ cfactor rs already included
         end 
 
 !***********************************************************************
+!> \ingroup MCMC
+!> @brief Check that the guess value of a parameter is well inside
+!! its range; otherwise the limit is moved by 25% of the guess and a
+!! warning is printed.
+!> @param[in] xmed REAL*8, guess value
+!> @param[in,out] xlow REAL*8, lower limit
+!> @param[in,out] xup REAL*8, upper limit
        subroutine test_bound(xmed,xlow,xup)
         implicit real*8 (a-h,o-z)
         implicit integer*4 (i-n)
@@ -9640,6 +10111,12 @@ cfactor rs already included
        end
 
 c************ Cosmology ************************************************
+!> \ingroup WL
+!> @brief Inverse of the dimensionless Hubble rate, H0/H(z).
+!> @details The cosmology is fixed to H0=67.5 km/s/Mpc,
+!! Omega_m=0.32, Omega_Lambda=0.68.
+!> @param[in] z REAL*8, redshift
+!> @return \f$ H_0/H(z) \f$
       function Ez(z) !E(z)^-1 time evolution of the Hubble factor
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -9656,6 +10133,12 @@ c************ Cosmology ************************************************
       end
       
 c comoving distance (Mpc) **********************************************
+!> \ingroup WL
+!> @brief Comoving distance [Mpc].
+!> @details The cosmology is fixed to H0=67.5 km/s/Mpc,
+!! Omega_m=0.32, Omega_Lambda=0.68.
+!> @param[in] z REAL*8, redshift
+!> @return comoving distance [Mpc]
        function Chi(z)
        
         implicit real*8 (a-h,o-z)
@@ -9677,6 +10160,16 @@ c comoving distance (Mpc) **********************************************
         end  
         
         
+!> \ingroup WL
+!> @brief Angular diameter distance [Mpc].
+!> @details The cosmology is fixed to H0=67.5 km/s/Mpc,
+!! Omega_m=0.32, Omega_Lambda=0.68.
+!> @param[in] z REAL*8, redshift
+!> @return angular diameter distance [Mpc]
+!> @par Example of usage
+!> \code{.f90}
+!>      write(*,*) Da(0.44d0)
+!> \endcode
         function Da(z)
         
         implicit real*8 (a-h,o-z)
@@ -9698,6 +10191,11 @@ c         convergence maps
 c         true GR averaged over all redshift
 
 
+!> \ingroup WL
+!> @brief Convergence of the "true" NFW lens in GR, with parameters
+!! `r200t, rst`, at z=0.44.
+!> @param[in] R REAL*8, projected radius [Mpc]
+!> @return convergence
         function ak_true(R)
         
          implicit real*8 (a-h,o-z)
@@ -9727,6 +10225,14 @@ c         true GR averaged over all redshift
         end
 
 c       MODIFIED averaged over all redshift    
+!> \ingroup WL
+!> @brief Convergence of a NFW lens in DHOST gravity, at z=0.44.
+!> @param[in] R REAL*8, projected radius [Mpc]
+!> @param[in] r2 REAL*8, r200 of the NFW model [Mpc]
+!> @param[in] rss REAL*8, rs of the NFW model [Mpc]
+!> @param[in] ya REAL*8, first coupling Y1
+!> @param[in] yb REAL*8, second coupling Y2
+!> @return convergence
         function ak_mg(R,r2,rss,ya,yb)
         
          implicit real*8 (a-h,o-z)
@@ -9754,6 +10260,11 @@ c       MODIFIED averaged over all redshift
         end
 c ************* shear maps maps
 c*************** true GR averaged over all redshift
+!> \ingroup WL
+!> @brief Shear of the "true" NFW lens in GR, with parameters
+!! `r200t, rst`, at z=0.44.
+!> @param[in] R REAL*8, projected radius [Mpc]
+!> @return shear
        function gamma_true(R)
        
          implicit real*8 (a-h,o-z)
@@ -9785,6 +10296,14 @@ c*************** true GR averaged over all redshift
 
 
 c************* MODIFIED averaged over all redshift *********************
+!> \ingroup WL
+!> @brief Shear of a NFW lens in DHOST gravity, at z=0.44.
+!> @param[in] R REAL*8, projected radius [Mpc]
+!> @param[in] r2 REAL*8, r200 of the NFW model [Mpc]
+!> @param[in] rss REAL*8, rs of the NFW model [Mpc]
+!> @param[in] ya REAL*8, first coupling Y1
+!> @param[in] yb REAL*8, second coupling Y2
+!> @return shear
         function gamma_mg(R,r2,rss,ya,yb)
         
          implicit real*8 (a-h,o-z)
@@ -9815,24 +10334,28 @@ c************* MODIFIED averaged over all redshift *********************
 
 
 !> \ingroup WL
+!> @brief Logarithm of a bivariate Gaussian distribution in r200 and
+!! rs, used as lensing likelihood.
+!> @details Computes the logarithm of a bivariate Gaussian
+!! probability distribution centered on the values r200t and rst,
+!! with relative standard deviations and correlation given
+!! externally by wr2, wr, wx respectively. "Relative" means that
+!! e.g. the standard deviation of r200 is given by r200t*wr2.
+!> @param[in] r2x REAL*8, value of r200 [Mpc]
+!> @param[in] rsx REAL*8, value of rs [Mpc]
+!> @return -log(P) of the lensing
+!> @par Example of usage
+!> \code{.f90}
+!>      r200t=1.41
+!>      rst=0.3
+!>      wr2=0.2
+!>      wr=0.1
+!>      wx=0.5
+!>      write(*,*) Plens(1.5d0,0.35d0)
+!> \endcode
+!> @author L. Pizzuti
        function Plens(r2x,rsx)
-!>  @author L. Pizzuti      
-!>  @details This funcion computes the logarithm of a bivariate gaussian 
-!!   probability distribution centered on the values r2x and rsx,
-!!   with relative standard deviations and correlation
-!!   given externally by wr2, wr, wx respectively. "Relative" means that 
-!!   e.g. the variance of r2x is given by r2x*wr2. 
-!>   @param[in] r2x REAL*8, central value of the first parameter
-!>   @param[in] rsx REAL*8, central value of the second parameter
 
-!>   Example of usage:
-!>
-!>   \code{.f}
-!>   wr2=0.2
-!>   wr=0.1
-!>   wx=0.5
-!>   write(*,*) Plens(r2x,rsx)
-!>   \endcode 
 
         implicit real*8 (a-h,o-z)
         implicit integer*4 (i-n)
@@ -9856,29 +10379,31 @@ c************* MODIFIED averaged over all redshift *********************
          return 
          
        end
-       
 
 
-
-!>     \ingroup WL
-        function gt_true(R)
-!>     @authors L. Pizzuti, G. Mamon
-!>     @details This routine computes the average tangential shear profile,
-!!     eq. (34) in Pizzuti et al., 2021, at the projected radius R for a NFW
-!!     model described by the external parameters `r200t, rst`.
-!>     @param[in] R REAL*8, projected radius from the center of the mass distribution
-
-!>     Additional requirements are the mass profile parameters `r200t, rst`  
-!!     defined in the COMMON block `paramsoptS.i`. 
-
-!>    Example of usage:
+!> \ingroup WL
+!> @brief Average reduced tangential shear of the "true" NFW lens in
+!! GR.
+!> @details Computes the average tangential shear profile, eq. (34)
+!! in Pizzuti et al., 2021, at the projected radius R for a NFW
+!! model described by the external parameters `r200t, rst`.
 !>
-!>   \code{.f}
-!>   r200t=1.41
-!>   rst=0.3
-!> 
-!>   write(*,*) gt_true(1.2d0)
-!>   \endcode 
+!> Additional requirements are the mass profile parameters `r200t,
+!! rst` defined in the COMMON block `paramsoptS.i`.
+!> @param[in] R REAL*8, projected radius from the center of the mass
+!!   distribution
+!> @return average reduced tangential shear
+!> @par Example of usage
+!> \code{.f90}
+!>      r200t=1.41
+!>      rst=0.3
+!>
+!>      write(*,*) gt_true(1.2d0)
+!> \endcode
+!> @author L. Pizzuti, G. Mamon
+        function gt_true(R)
+
+
   
          implicit real*8 (a-h,o-z)
          implicit integer*4 (i-n)
@@ -9897,28 +10422,32 @@ c************* MODIFIED averaged over all redshift *********************
         end
                       
 c************************ Modified: ************************************                      
-!>    \ingroup WL
+!> \ingroup WL
+!> @brief Average reduced tangential shear of a NFW lens in DHOST
+!! gravity.
+!> @details Computes the average tangential shear profile, eq. (34)
+!! in Pizzuti et al., 2021, at the projected radius R for a modified
+!! NFW profile in Vainshtein screening (eq. (41) in Pizzuti et al.,
+!! 2021).
+!> @param[in] R REAL*8, projected radius from the center of the mass
+!!   distribution
+!> @param[in] r2 REAL*8, virial radius r200 of the NFW model
+!> @param[in] rss REAL*8, scale radius rs of the NFW model
+!> @param[in] ya REAL*8, first MG coupling
+!> @param[in] yb REAL*8, second MG coupling
+!> @return average reduced tangential shear
+!> @par Example of usage
+!> \code{.f90}
+!>      r2=1.41
+!>      rss=0.3
+!>      ya=0.1
+!>      yb=0.5
+!>      write(*,*) gt_mod(1.2d0,r2,rss,ya,yb)
+!> \endcode
+!> @author L. Pizzuti, G. Mamon
         function gt_mod(R,r2,rss,ya,yb)
-!>     @authors L. Pizzuti, G. Mamon
-!>     @details This routine computes the average tangential shear profile,
-!!     eq. (34) in Pizzuti et al., 2021, at the projected radius R for a 
-!!     modified NFW profile in Vainsthein screening (eq. (41) in Pizzuti et al., 2021).
-!>     @param[in] R REAL*8, projected radius from the center of the mass distribution
-!>     @param[in] r2 REAL*8, virial radius r200 of the NFW model  
-!>     @param[in] rss REAL*8, scale radius rs of the NFW model
-!>     @param[in] ya REAL*8, first MG coupling  
-!>     @param[in] yb REAL*8, second MG coupling
 
 
-!>     example of usage:
-!>
-!>   \code{.f}
-!>   r2=1.41
-!>   rss=0.3
-!>   ya=0.1
-!>   yb=0.5
-!>   write(*,*) gt_mod(1.2d0,r2,rss,ya,yb)
-!>   \endcode        
          implicit real*8 (a-h,o-z)
          implicit integer*4 (i-n)
          parameter (pig=3.1415926535897932d0,grav=4.302e-9)
@@ -9939,49 +10468,48 @@ c************************ Modified: ************************************
          
         end
      
-!>  \ingroup WL
-      subroutine Likelens_bh(npoint,plen) 
-!>    @details This subroutine computes the simulated lensing likelihood 
-!!  for a galaxy cluster in Vainsthein screening gravity.
-!>     the "true" mass profile is assumed to be a NFW model.
-!>     @param[in] npoint INTEGER*4, number of points where the 
-!!     likelihood is evaluated
-!>     @param[out] plen REAL*8, value of the -log(likelihood)
-
-!>  The redshift of the halo is fixed to z=0.44, as an average redshift
-!!     for optimal lensing observations (see Pizzuti et al., 2022) 
-!>  Note that in this version of the code,
-!!     the lensing simulation is assumed to be at a fixed cosmology with
-!!     \f$ H_0=67.5 \f$ Mpc, \f$\Omega_m=0.32, \Omega_\Lambda=0.68 \f$
-!>           
-!>    It requires additional external parameters from `pars_test.txt`, from `Options.txt` and the 
-!!    COMMON block `paramsoptS.i`. In particular: 
-!>  - the mass profile parameters 
-!! `r200, rs, tmass, screen`
-!>  - maximum radius of the kinematic analysis `rupin`
-!>  - lensing "true" value of the mock profile `rst, r200t`
-!>  - lensing uncertainties: sigma_ellipticity, sigma_lss,
-!!    Number of galaxies per arcmin^2 (min 10)
-
+!> \ingroup WL
+!> @brief Simulated lensing likelihood of a galaxy cluster in
+!! Vainshtein screening gravity.
+!> @details The "true" mass profile is assumed to be a NFW model.
 !>
-!>    Example of usage:
-
-!>     \code{.f}
+!> The redshift of the halo is fixed to z=0.44, as an average
+!! redshift for optimal lensing observations (see Pizzuti et al.,
+!! 2022). Note that in this version of the code, the lensing
+!! simulation is assumed to be at a fixed cosmology with \f$ H_0=67.5 \f$ Mpc,
+!! \f$\Omega_m=0.32, \Omega_\Lambda=0.68 \f$
+!>
+!> It requires additional external parameters from `pars_test.txt`,
+!! from `Options.txt` and the COMMON block `paramsoptS.i`. In
+!! particular:
+!> - the mass profile parameters `r200, rs, tmass, screen`
+!> - maximum radius of the kinematic analysis `rupin`
+!> - lensing "true" value of the mock profile `rst, r200t`
+!> - lensing uncertainties: sigma_ellipticity, sigma_lss, Number of
+!!   galaxies per arcmin^2 (min 10)
+!>
+!> @param[in] npoint INTEGER*4, number of points where the
+!!   likelihood is evaluated
+!> @param[out] plen REAL*8, value of the -log(likelihood)
+!> @par Example of usage
+!> \code{.f90}
 !>      r200=1.41
-!>      rs=0.3 
+!>      rs=0.3
 !>      cbe=1.2
 !>      tmass=1.2
 !>      screen=0.4
 !>      rupin=r200
 !>      rst=0.3    !lensing "true" value of the scale radius
-!>      r200t=1.41 !lensing "true" value of the virial raidius
+!>      r200t=1.41 !lensing "true" value of the virial radius
 !>      wr2=0.25  !intrinsic ellipticity
 !>      wr=0.005  !lss noise
 !>      wx=30     !number of galaxies per arcmin^2
 !>      call  Likelens_bh(10,plen)
 !>      write(*,*) plen
-!>    \endcode
-       
+!> \endcode
+      subroutine Likelens_bh(npoint,plen) 
+
+
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       parameter (pig=3.1415926535897932d0,grav=4.302e-9)
@@ -10028,8 +10556,8 @@ c************************ Modified: ************************************
       psum=0.0d0 !initialize the chisquare
       do k=1,npoint
        estat=(sigmael**2)/(pig*(xth(k+1)**2-xth(k)**2)*ngal)
-       error(k)=dsqrt(estat+sigmalls)
-       xbin(k)=(rth(k)+(rth(k)-rth(k))/2) 
+       error(k)=dsqrt(estat+sigmalls**2)
+       xbin(k)=rth(k)+(rth(k+1)-rth(k))/2
        
        pp=gt_mod(xbin(k),r200,rs,tmass,screen)
        scarto=(gt_true(xbin(k))-pp)/error(k)
@@ -10042,6 +10570,12 @@ c************************ Modified: ************************************
 C********************************* BCG ADDITION ************************
 
 
+!> \ingroup BCG
+!> @brief Integrand, in the logarithm of the radius, of the Jeans
+!! equation for the stars of the BCG: density frho(), total mass
+!! fmass() and anisotropy factor fbetaint().
+!> @param[in] xl REAL*8, natural logarithm of the radius
+!> @return value of the integrand
       function fintegrand(xl)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -10054,30 +10588,32 @@ C********************************* BCG ADDITION ************************
 
 
 
-!>  \ingroup MAM
-      function fmass(t)
-!>    @details This subroutine computes the total mass profile of the  
-!!    cluster assuming spherical symmetry. 
-!>     @param[in] t REAL*8, value where the function is evaluated
-!>           
-!>    It requires additional external parameters from `pars_test.txt`, from `Options.txt` and the 
-!!    COMMON block `paramsoptS.i`. In particular: 
-!>  - the mass profile switch `kmp`
-!>  - the mass profile parameters 
-!! `r200, rs, tmass, screen`
-!>  - the value of velocity dispersion at r200, `v200`
-!>  - the switch for the inclusion of the BCG `kbcg`
-!>  - if `kbcg=1`, the BCG-mass profile parameters: `rjaf,xmstar,xlumbcg`
-
+!> \ingroup MAM
+!> @brief Total mass of the cluster in spherical symmetry, for all
+!! the models `kmp`.
+!> @details Computes the total mass profile (in solar masses) of the
+!! cluster assuming spherical symmetry.
 !>
-!>    Example of usage:
-
-!>     \code{.f}
+!> It requires additional external parameters from `pars_test.txt`,
+!! from `Options.txt` and the COMMON block `paramsoptS.i`. In
+!! particular:
+!> - the mass profile switch `kmp`
+!> - the mass profile parameters `r200, rs, tmass, screen, dA3`
+!> - the circular velocity at r200, `v200=10*H(z)*r200`
+!> - the switch for the inclusion of the BCG `kbcg`
+!> - if `kbcg=1`, the BCG-mass profile parameters:
+!!   `rjaf,xmstar,xlumbcg`
+!>
+!> @param[in] t REAL*8, value where the function is evaluated
+!> @return total mass M(r) [solar masses]
+!> @par Example of usage
+!> \code{.f90}
 !>      kbcg=1
 !>      r200=1.41
 !>      v200=r200*10*70
 !>      kmp=10
-!>      rs=0.3 
+!>      dA3=1.2
+!>      rs=0.3
 !>      cbe=1.2
 !>      tmass=1.2
 !>      screen=0.0d0
@@ -10086,7 +10622,10 @@ C********************************* BCG ADDITION ************************
 !>      rjaf=0.039
 !>      x=0.25d0
 !>      write(*,*) fmass(x)
-!>    \endcode     
+!> \endcode
+      function fmass(t)
+
+
 
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -10227,7 +10766,7 @@ c      (Pizzuti et al.,2021)
        
       elseif (kmp.eq.15) then
 c     M(r) is the modified gNFW profile in chameleon screening 
-c     gamma is fixed to dA3
+c     the inner slope gamma is given by dA3 (A3)
         xm = tM_gnfw_CS(t)       
 
       elseif (kmp.eq.16) then
@@ -10382,46 +10921,249 @@ cc         xm=fac200*dgammp(3.*eim,2.*eim*(t/rs)**(1./eim))
 
 
 
+c***********************************************************************
+!> \ingroup BCG
+!> @brief Set the parameters of gas and galaxies which have no
+!! uncertainty to the values given in `pars_test.txt`.
+      subroutine setbaryons()
+       implicit real*8 (a-h,o-z)
+       implicit integer*4 (i-n)
+       include 'paramsoptS.i'
+       if (srhoga.eq.0) rhog1 = rho0gas
+       if (srsga.eq.0)  rsga1 = rsgas
+       if (srhoga2.eq.0) rhog2 = rho0gas2
+       if (srsga2.eq.0)  rsga2 = rsgas2
+       if (srhost.eq.0) rhost1 = rhostar
+       if (srstar.eq.0) rst1 = rstar
+       return
+      end
+
+c***********************************************************************
+!> \ingroup BCG
+!> @brief Write one point of the chain of the baryonic parameters.
+!> @param[in] iu INTEGER*4, unit of the output file
+!> @param[in] rh1 REAL*8, central density of the gas
+!!   [solar masses/Mpc^3]
+!> @param[in] rs1 REAL*8, scale radius of the gas [Mpc]
+!> @param[in] rhs REAL*8, density of the galaxies
+!!   [solar masses/Mpc^3]
+!> @param[in] rss REAL*8, scale radius of the galaxies [Mpc]
+!> @param[in] rh2 REAL*8, central density of the second component of
+!!   the gas, written only if `kalpha=2`
+!> @param[in] rs2 REAL*8, scale radius of the second component
+      subroutine writegas(iu,rh1,rs1,rhs,rss,rh2,rs2)
+       implicit real*8 (a-h,o-z)
+       implicit integer*4 (i-n)
+       include 'paramsoptS.i'
+       if (kalpha.eq.2) then
+        write(iu,'(6(f15.5,2x))') rh1/1e13,rs1,rhs/1e13,rss,
+     &     rh2/1e13,rs2
+       else
+        write(iu,'(4(f15.5,2x))') rh1/1e13,rs1,rhs/1e13,rss
+       endif
+       return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Same as propose_baryons_rw_lin(), for the second component of
+!! the gas in the double beta-model.
+!> @param[in,out] rhg2n REAL*8, central density [solar masses/Mpc^3]
+!> @param[in,out] rsg2n REAL*8, scale radius [Mpc]
+!> @param[in,out] nseed INTEGER*4, seed of the random generator
+!> @param[in] s_abs REAL*8, step in units of the uncertainty
+      subroutine propose_gas2_rw_lin(rhg2n,rsg2n,nseed,s_abs)
+       implicit real*8 (a-h,o-z)
+       implicit integer*4 (i-n)
+       include 'paramsoptS.i'
+       if (srhoga2.gt.0.d0) rhg2n=max(dabs(
+     &    r_normal_ab(rhg2n,s_abs*srhoga2,nseed)),0.01d0)
+       if (srsga2.gt.0.d0) rsg2n=max(dabs(
+     &    r_normal_ab(rsg2n,s_abs*srsga2,nseed)),1.d-4)
+       return
+      end
+
+c***********************************************************************
+!> \ingroup BCG
+!> @brief Density of the gas.
+!> @details The profile is given by `kalpha` (`kbeta` in the parameter
+!! file):
+!> - 0: beta-model with beta=2/3, \f$ \rho_1/(1+x_1^2) \f$
+!> - 1: beta-model with beta=1, \f$ \rho_1/(1+x_1^2)^{3/2} \f$
+!> - 2: double beta-model, eq. (11) of Xue & Wu (2000):
+!!   \f$ \rho=\left[\rho_1^2(1+x_1^2)^{-3\beta_1}+\rho_2^2(1+x_2^2)^{-3\beta_2}\right]^{1/2} \f$
+!>
+!> where \f$ x_i=r/r_i \f$; \f$ \rho_i \f$ are `rhog1, rhog2`, \f$ r_i \f$ are
+!! `rsga1, rsga2` and \f$ \beta_i \f$ are `betag1, betag2`.
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return density [solar masses/Mpc^3]
+      double precision function gasdens(x)
+       implicit real*8 (a-h,o-z)
+       implicit integer*4 (i-n)
+       include 'paramsoptS.i'
+       x1=1.0d0+(x/rsga1)**2
+       if (kalpha.eq.1) then
+        gasdens = rhog1/x1**1.5d0
+       elseif (kalpha.eq.2) then
+        x2=1.0d0+(x/rsga2)**2
+        gasdens = dsqrt(rhog1**2*x1**(-3.0d0*betag1)
+     &                 +rhog2**2*x2**(-3.0d0*betag2))
+       else
+        gasdens = rhog1/x1
+       endif
+       return
+      end
+
+c***********************************************************************
+!> \ingroup BCG
+!> @brief Mass of the gas inside a radius.
+!> @details It is analytic for `kalpha=0,1`, and it is taken from the
+!! table computed by gastable() for `kalpha=2`.
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return mass [solar masses]
+      double precision function gasmass(x)
+       implicit real*8 (a-h,o-z)
+       implicit integer*4 (i-n)
+       parameter (pig=3.1415926535897932d0)
+       include 'paramsoptS.i'
+       xg = x/rsga1
+       if (kalpha.eq.1) then
+        fbb1 = (-1.0d0/(xg**2*dsqrt(1+xg**2))+ (dasinh(xg))/xg**3)
+        gasmass = 4*pig*x**3*rhog1*fbb1
+       elseif (kalpha.eq.2) then
+        call gastable(x,gasmass,ptail)
+       else
+        fbb1 = rsga1**2 * (x - rsga1*datan(xg)) / x**3
+        gasmass = 4*pig*x**3*rhog1*fbb1
+       endif
+       return
+      end
+
+c***********************************************************************
+!> \ingroup BCG
+!> @brief Integrals of the density of the double beta-model of the gas.
+!> @details They have no analytic expression: they are tabulated
+!! between 1e-6 and 1e3 Mpc each time that the parameters of the gas
+!! change (Gauss-Legendre quadrature), and interpolated with a cubic
+!! Hermite polynomial which uses the exact derivatives. The relative
+!! accuracy is better than 1e-6.
+!> @param[in] x REAL*8, radius [Mpc]
+!> @param[out] xm REAL*8, mass inside x [solar masses]
+!> @param[out] pt REAL*8, integral of \f$ \rho(r)\,r\,dr \f$ from x to
+!!   infinity [solar masses/Mpc], used in chameleon gravity. It is
+!!   finite only if betag1, betag2 are larger than 2/3
+      subroutine gastable(x,xm,pt)
+       implicit real*8 (a-h,o-z)
+       implicit integer*4 (i-n)
+       parameter (pig=3.1415926535897932d0,nt=361)
+       parameter (xl0=-13.815510557964274d0,xl1=6.907755278982137d0)
+       dimension tbm(nt),tbp(nt),par(6),old(6),xg(4),wg(4)
+       save tbm,tbp,old,dl
+       data old /6*-1.d0/
+       data xg /-0.8611363115940526d0,-0.3399810435848563d0,
+     &           0.3399810435848563d0, 0.8611363115940526d0/
+       data wg / 0.3478548451374538d0, 0.6521451548625461d0,
+     &           0.6521451548625461d0, 0.3478548451374538d0/
+       include 'paramsoptS.i'
+
+       par(1)=rhog1
+       par(2)=rsga1
+       par(3)=betag1
+       par(4)=rhog2
+       par(5)=rsga2
+       par(6)=betag2
+       if (any(par.ne.old)) then
+          old=par
+          dl=(xl1-xl0)/dfloat(nt-1)
+          r0=dexp(xl0)
+          tbm(1)=4*pig/3.d0*gasdens(r0)*r0**3
+          do i=2,nt
+             s=0.d0
+             do k=1,4
+                rr=dexp(xl0+(i-1.5d0+0.5d0*xg(k))*dl)
+                s=s+wg(k)*gasdens(rr)*rr**3
+             enddo
+             tbm(i)=tbm(i-1)+4*pig*0.5d0*dl*s
+          enddo
+c     beyond the last point the density is a power law
+          r1=dexp(xl1)
+          slope=dlog(gasdens(r1*0.99d0)/gasdens(r1*1.01d0))
+     &       /dlog(1.01d0/0.99d0)
+          tbp(nt)=0.d0
+          if (slope.gt.2.d0) tbp(nt)=gasdens(r1)*r1**2/(slope-2.d0)
+          do i=nt-1,1,-1
+             s=0.d0
+             do k=1,4
+                rr=dexp(xl0+(i-0.5d0+0.5d0*xg(k))*dl)
+                s=s+wg(k)*gasdens(rr)*rr**2
+             enddo
+             tbp(i)=tbp(i+1)+0.5d0*dl*s
+          enddo
+       endif
+
+       xl=dlog(x)
+       if (xl.le.xl0) then
+          xm=4*pig/3.d0*gasdens(x)*x**3
+          pt=tbp(1)
+          return
+       endif
+       xl=min(xl,xl1)
+       i=min(int((xl-xl0)/dl)+1,nt-1)
+       u=(xl-xl0)/dl-(i-1)
+       h0i=(1.d0+2.d0*u)*(1.d0-u)**2
+       h1i=u*u*(3.d0-2.d0*u)
+       g0=u*(1.d0-u)**2*dl
+       g1=u*u*(u-1.d0)*dl
+       ra=dexp(xl0+(i-1)*dl)
+       rbb=dexp(xl0+i*dl)
+       da=gasdens(ra)*ra**2
+       db=gasdens(rbb)*rbb**2
+       xm=h0i*tbm(i)+h1i*tbm(i+1)+4*pig*(g0*da*ra+g1*db*rbb)
+       pt=h0i*tbp(i)+h1i*tbp(i+1)-(g0*da+g1*db)
+       return
+      end
+
+!> \ingroup BCG
+!> @brief Mass [solar masses] of the diffuse baryons inside a
+!! radius: gas, given by gasmass(), plus galaxies, as a
+!! NFW profile with parameters `rhost1, rst1`.
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return mass of the baryons [solar masses]
+!> @par Example of usage
+!> \code{.f90}
+!>      kalpha=1
+!>      rho0gas=2.5d14
+!>      rsgas=0.38
+!>      rhostar=3.5d13
+!>      rstar=0.37
+!>      srhoga=0
+!>      srsga=0
+!>      srhost=0
+!>      srstar=0
+!>      write(*,*) fbars(1.0d0)
+!> \endcode
       function fbars(x)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
        parameter (pig=3.1415926535897932d0)
        include 'paramsoptS.i'
-       include 'barions.i'
-       
-       !call hunt(rgas, ngas,x,jlo) 
-       !fbars=xmgas(jlo)
-       !Aggiungi profilo beta con parametri LUCA
-       !Test con RG
-       if (srhoga.eq.0) rhog1 = rho0gas
-       if (srsga.eq.0)  rsga1 = rsgas
-       
-       
-       if (srhost.eq.0) rhost1 = rhostar
-       if (srstar.eq.0) rst1 = rstar
-       
-       xg = x/rsga1
-       if (kalpha.eq.1) then
-        !New: Gas (this is a beta profile with beta = 1)
-        fbb1 = (-1.0d0/(xg**2*dsqrt(1+xg**2))+ (dasinh(xg))/xg**3)                  
-       else
-        !Profile with beta = 2/3 
-        fbb1 = rsga1**2 * (x - rsga1*datan(xg)) / x**3
-        
-       endif
-       
-       !New: galaxies: NFW profile
+
+       call setbaryons()
+       !galaxies: NFW profile
        xstar = x/rst1
        fbb2 = (-1.0d0/(xstar**2*(1+xstar))+(dlog(1+xstar))/xstar**3)
-       
-       fbars = 4*pig*x**3*(rhost1*fbb2 + rhog1*fbb1)
 
-
-       !fbars = 4*pig*rhog1*rsga1**2*(x-rsga1*datan(x/rsga1))
+       fbars = 4*pig*x**3*rhost1*fbb2 + gasmass(x)
        return
       end
     
       !OLD FUNCTION -> Interpolates
+!> \ingroup BCG
+!> @brief Mass of the diffuse baryons from the tabulated values in
+!! the COMMON block `barions.i`.
+!> @details Not used in the current version.
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return mass of the baryons [solar masses]
       function fbars2(x)
       !interpolate the baryons
        implicit real*8 (a-h,o-z)
@@ -10441,6 +11183,10 @@ cc         xm=fac200*dgammp(3.*eim,2.*eim*(t/rs)**(1./eim))
       end
 
 !************ FUNCTIONS FOR INTEGRAL IN REFRACTED GRAVITY **************
+!> \ingroup BCG
+!> @brief Integrand of fmodRG().
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return value of the integrand
       function fintRG(x)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -10454,6 +11200,12 @@ cc         xm=fac200*dgammp(3.*eim,2.*eim*(t/rs)**(1./eim))
        return 
       end 
       
+!> \ingroup BCG
+!> @brief Correction factor to the baryonic mass in the covariant
+!! formulation of Refracted Gravity.
+!> @details Not used in the current version.
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return correction factor, dimensionless
       function fmodRG(x)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -10478,6 +11230,12 @@ cc         xm=fac200*dgammp(3.*eim,2.*eim*(t/rs)**(1./eim))
 !     exp(2*int(beta/x dx)) - OM model / constant model
 !     !!! Note that the constant part of the integration is in the MAIN pgm
 
+!> \ingroup BCG
+!> @brief Integrating factor of the anisotropy of the stars in the
+!! BCG: Osipkov-Merritt with radius `rabcg` (`kanbcg=1`) or constant
+!! beta=`rabcg` (`kanbcg=0`).
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return integrating factor
       function fbetaint(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -10496,6 +11254,12 @@ cc         xm=fac200*dgammp(3.*eim,2.*eim*(t/rs)**(1./eim))
 !     density profile (nu(r) or rho*(r))
 !     Jaffe or Hernquist
 
+!> \ingroup BCG
+!> @brief Stellar density of the BCG normalized to the unit total
+!! mass: Jaffe profile, or Hernquist if `kdbcg=1`, with scale radius
+!! `rjaf`.
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return stellar density divided by the total mass [Mpc^-3]
       function frho(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -10518,6 +11282,11 @@ cc         xm=fac200*dgammp(3.*eim,2.*eim*(t/rs)**(1./eim))
 !     density profile  (nu(r) or rho*(r))
 !     Hernquist  
 !     This is to test the model of Diaferio
+!> \ingroup BCG
+!> @brief Hernquist density normalized to the unit total mass, with
+!! scale radius `rjaf`.
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return stellar density divided by the total mass [Mpc^-3]
       function frhoHer(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -10532,6 +11301,12 @@ cc         xm=fac200*dgammp(3.*eim,2.*eim*(t/rs)**(1./eim))
       end   
       
       
+!> \ingroup BCG
+!> @brief Velocity anisotropy of the stars in the BCG:
+!! Osipkov-Merritt with radius `rabcg` (`kanbcg=1`) or constant
+!! beta=`rabcg` (`kanbcg=0`).
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return anisotropy \f$ \beta \f$
       function fbeta(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -10552,23 +11327,23 @@ cc         xm=fac200*dgammp(3.*eim,2.*eim*(t/rs)**(1./eim))
 
 
 !> \ingroup MAM
+!> @brief Projected surface density of a Hernquist profile in GR,
+!! not normalized.
+!> @details Computes the analytic expression for the radial
+!! dependence of the projected surface density of a Hernquist
+!! profile in GR excluding the normalization. This is needed for the
+!! BCG, it is equivalent to sigmar2(tt). It requires the inclusion
+!! of `paramsoptS.i` for `rjaf`
+!> @param[in] tt REAL*8, projected radius in Mpc
+!> @return projected density, not normalized
+!> @par Example of usage
+!> \code{.f90}
+!>      rjaf=0.03d0
+!>
+!>      write(*,*) frpHer(1.2d0)
+!> \endcode
+!> @author L. Pizzuti
       function frpHer(tt) 
-!>  @author L. Pizzuti      
-!>  @details This function computes the analytic expression 
-!!  for the radial dependence of the projected surface density
-!!  of a Hernquist profile in GR excluding the normalization. 
-!!  This is needed for the BCG, it is equivalent to sigmar2(tt).
-!!  It requires the inclusion of 'paramsoptS.i' for `rjaf`
-!>
-!>   @param[in] R radius in Mpc
-!>
-!>   Example of usage:
-!>
-!>   \code{.f}
-!>   rjaf=0.03d0
-
-!>   write(*,*) frpHer(1.2d0)
-!>   \endcode
 
 
       implicit real*8 (a-h,o-z)
@@ -10594,11 +11369,16 @@ cc         xm=fac200*dgammp(3.*eim,2.*eim*(t/rs)**(1./eim))
       end
 
 
-
-
 c!     projected density profile (N(R) or Sigma*(R) or I(R))
 c!     Jaffe or Hernquist
 
+!> \ingroup BCG
+!> @brief Projected stellar density of the BCG normalized to the
+!! unit total mass: Jaffe profile, or Hernquist if `kdbcg=1`, with
+!! scale radius `rjaf`.
+!> @param[in] x REAL*8, projected radius [Mpc]
+!> @return projected stellar density divided by the total mass
+!!   [Mpc^-2]
       function frhoproj(x)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -10657,6 +11437,12 @@ c!     R<>rjaf
       end
 
 
+!> \ingroup BCG
+!> @brief Integrand, in the logarithm of the radius, of the
+!! line-of-sight velocity dispersion of the BCG. It needs the spline
+!! of the radial dispersion computed in vdpbcg().
+!> @param[in] xl REAL*8, natural logarithm of the radius
+!> @return value of the integrand
       function fabbeta(xl)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -10701,6 +11487,18 @@ c***********************************************************************
 !     
 !     Solving the integral in log space to get ln(nu*vr^2)
 !     
+!> \ingroup BCG
+!> @brief Line-of-sight velocity dispersion profile of the stars in
+!! the BCG, from the Jeans equation with the total mass fmass().
+!> @details The parameters are taken from the COMMON block
+!! `paramsoptS.i`.
+!> @param[out] rvdp REAL*8 array(nvdp), projected radii [Mpc]
+!> @param[out] vdp REAL*8 array(nvdp), velocity dispersion [km/s]
+!> @param[out] bcgr REAL*8 array(nvdp), copy of the projected radii
+!> @param[out] bcgvdp REAL*8 array(nvdp), copy of the velocity
+!!   dispersion
+!> @param[in] nvdp INTEGER*4, dimension of the arrays
+!> @param[out] iout INTEGER*4, number of computed points
       subroutine vdpbcg(rvdp,vdp,bcgr,bcgvdp,nvdp,iout)
 
       implicit real*8 (a-h,o-z)
@@ -10738,7 +11536,7 @@ c***********************************************************************
      
          
          if (kanbcg.eq.0) then
-          rabcg=bcgbetac
+          bcgbetac=rabcg
           denbeta=dexp(2.*bcgbetac*ax) ! constant part of the integrated beta(r) for the model beta=bcgbetac=constant at all radii
          else if (kanbcg.eq.1) then
           denbeta=rabcg*rabcg+dexp(2.*ax) ! constant part of the integrated beta(r)
@@ -10801,6 +11599,10 @@ c! END
       return
       end
 
+!> \ingroup BCG
+!> @brief Value of -log(L)=chi2/2 of the velocity dispersion profile
+!! of the BCG, given the data in the COMMON block `datavdp.i`.
+!> @param[out] chibcg REAL*8, -log(L)
       subroutine vdplik(chibcg)
 
       implicit real*8 (a-h,o-z)
@@ -10845,6 +11647,14 @@ c! END
       return 
       end
 
+!> \ingroup UTIL
+!> @brief Position of a value in an ordered table, starting from a
+!! first guess.
+!> @param[in] xx REAL*8 array(n), ordered table
+!> @param[in] n INTEGER*4, number of elements
+!> @param[in] x REAL*8, value to find
+!> @param[in,out] jlo INTEGER*4, index such that x is between
+!!   xx(jlo) and xx(jlo+1); first guess in input
       SUBROUTINE hunt(xx,n,x,jlo)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -10935,12 +11745,15 @@ c     	enddo
 
 c      end subroutine find_root
 
-       
-
 
 !**************** MODIFIED GRAVITY CHAMELEON ***************************    
 ! This is the function where the root is the screening radius in the case
 ! of the Burkert chameleon field profile
+!> \ingroup MOD
+!> @brief Function whose root is the screening radius for the
+!! Burkert profile in chameleon gravity.
+!> @param[in] x REAL*8, radius in units of rs
+!> @return value of the function, zero at the screening radius
        double precision function dfbur( x ) 
         implicit real*8 (a-h,o-z)
         implicit integer*4 (i-n)
@@ -10963,6 +11776,10 @@ c      end subroutine find_root
         end
          
 !      It finds the root of the dfbur function     
+!> \ingroup MOD
+!> @brief Root of dfbur() with the secant method.
+!> @param[in,out] x1 REAL*8, first point
+!> @param[in,out] x2 REAL*8, second point; root in output
        subroutine froot_Bur(x1,x2)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -10991,6 +11808,12 @@ c      end subroutine find_root
       END DO
       end
       
+!> \ingroup MOD
+!> @brief Screening radius for the Burkert (`kmp=11`) and Einasto
+!! (`kmp=12`) profiles in chameleon gravity, in units of rs.
+!> @param[in,out] xsc REAL*8, screening radius in units of rs
+!> @param[in] alimit REAL*8, minimum value: below it the screening
+!!   radius is considered 0
       subroutine find_xsc(xsc,alimit)
       
       !alim=0.001 limiting value for screening radius to be considered 0
@@ -11058,6 +11881,12 @@ c        !search for the screening radius in the interval 0-40 Mpc
        end
  
 !     Same for the BCG       
+!> \ingroup MOD
+!> @brief Screening radius of the BCG alone (Jaffe profile) in
+!! chameleon gravity, in units of rjaf.
+!> @param[out] xscB REAL*8, screening radius in units of rjaf
+!> @param[in] alimbc REAL*8, minimum value: below it the screening
+!!   radius is considered 0
       subroutine find_xscB(xscB,alimbc)
       
       !alim=0.001 limiting value for screening radius to be considered 0
@@ -11095,41 +11924,47 @@ c       write(*,*) alimbc, fjaf_r(alimbc)
        return
        end
        
+!> \ingroup MOD
+!> @brief Contribution of the chameleon field to the effective mass,
+!! for a Burkert profile.
+!> @details Compute the term in the effective mass Q*r**2/G*dphi/dr
+!! due to chameleon field for a Burkert mass model. It requires the
+!! parameters in the COMMON block `paramsoptS.i`, in particular:
+!> - (effective) mass profile parameters: `r200, rs, tmass, screen`.
+!!   The background value of the field \f$ \phi_\infty \f$ is given by `tmass`, in
+!!   units of \f$ 10^{-5}c^2 \f$.
+!> - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
+!!   density parameters `Omegam, Olam`, redshift `za`
+!> - mass model `kmp`
+!> - number of steps in the second MG parameter `nhone`. If equal to
+!!   -1 it forces f(R) chameleon case.
+!> - the value of the screening radius `xsccH` previously computed
+!!   by find_xsc
+!> - the value `alimi` of the screening radius to be considered 0
+!>
+!> @param[in] x REAL*8, value at which the function is computed
+!> @return contribution of the field to the effective mass, in units
+!!   of \f$ M_{200} \f$
+!> @par Example of usage
+!> \code{.f90}
+!>      h0=70
+!>      Omegam=0.3
+!>      Olam=0.7
+!>      za=0.0
+!>      kmp=11
+!>      r200=1.2
+!>      rs=0.5
+!>      tmass=100.23
+!>      nhone=10
+!>      screen=0.3
+!>      alimi=0.001
+!>      xsccH=alimi
+!>      alimit=alimi
+!>      call find_xsc(xsccH,alimit)
+!>      write(*,*) 'test dphib= ', dphib(1.0d0)
+!> \endcode
+!> @author L. Pizzuti
        double precision function dphib(x)
-!>   @author L. Pizzuti
-!>   @details  compute the term in the effective mass  Q*r**2/G*dphi/dr 
-!!   due to chameleon field for a Burkert mass model.  
-!!  It requires the parameters in the COMMON block paramsoptS.i, in particular:
-!>  - (effective) mass profile parameters: `r200, rs, tmass, screen`. 
-!!  The background field value `tmass` is given by tmass (in unit of 1e-5)  
-!>  - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
-!!  density parameters `Omegam, Omegal`, redshift `za`                                 
-!>  - mass model `kmp` 
-!>  - number of steps in the second MG parameter `nhone`. If equal to -1
-!!  it forces f(R) chameleon case.
-!>  - the value of the screening radius `xsccH` previously computed by find_xsc 
-!>  - the value `alimi` of the screening radius to be considered 0
-!>   @param[in] x REAL*8, value at which the function is computed
-!>
-!>
-!>   Example of usage:
-!>   \code{.f}
-!>        
-!>       h0=70
-!>       Omegam=0.3
-!>       Omegal=0.7
-!>       kmp=9
-!>       r200=1.2
-!>       rs=0.5
-!>       tmass=100.23
-!>       nhone=10
-!>       screen=0.3
-!>       alimi=0.001
-!>       xsccH=alimi
-!>       alimit=alimi
-!>       call find_xsc(xsccH,alimit)
-!>       write(*,*) 'test dphib= ', dphib(1.0d0)
-!>  \endcode       
        
        
        
@@ -11190,6 +12025,11 @@ c       write(*,*) alimbc, fjaf_r(alimbc)
         
         
         
+!> \ingroup MOD
+!> @brief Function whose root is the screening radius for the
+!! Einasto profile (exponent `eim`) in chameleon gravity.
+!> @param[in] x REAL*8, radius in units of rs
+!> @return value of the function, zero at the screening radius
        double precision function fein( x )
         implicit real*8 (a-h,o-z)
         implicit integer*4 (i-n)
@@ -11224,6 +12064,10 @@ c       write(*,*) alimbc, fjaf_r(alimbc)
         return 
         end        
         
+!> \ingroup MOD
+!> @brief Root of fein() with the secant method.
+!> @param[in,out] x1 REAL*8, first point
+!> @param[in,out] x2 REAL*8, second point; root in output
        subroutine froot_Ein(x1,x2)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -11255,21 +12099,31 @@ c       write(*,*) alimbc, fjaf_r(alimbc)
 
 !=======================================================================
 
+!> \ingroup MOD
+!> @brief Contribution of the chameleon field to the effective mass,
+!! for an isothermal profile (beta-model with exponent 3/2).
+!> @details Compute the term in the effective mass due to chameleon
+!! field for a Isothermal mass model with beta = 1 (exp = 3/2). It
+!! requires the parameter `alimi` in the COMMON block
+!! `paramsoptS.i`:
+!> - the value `alimi` of the screening radius to be considered 0
+!>
+!> @param[in] x REAL*8, radius in units of rss
+!> @param[in] rhos REAL*8, characteristic density [M_sun/Mpc**3]
+!> @param[in] rss REAL*8, scale radius [Mpc]
+!> @param[in] Q REAL*8, coupling of the field with matter
+!> @param[in] phinf REAL*8, background value of the field (units of
+!!   c**2)
+!> @return contribution of the field to the effective mass [solar
+!!   masses]
+!> @par Example of usage
+!> \code{.f90}
+!>      alimi=0.001
+!>      write(*,*) 'test dphiso= ',
+!>      &   dphiso(1.0d0,1.0d15,0.5d0,0.5d0,2.0d-4)
+!> \endcode
+!> @author L. Pizzuti
        double precision function dphiso(x,rhos,rss,Q,phinf)
-!>   @author L. Pizzuti
-!>   @details  compute the term in the effective mass due to chameleon field
-!!   for a Isothermal mass model with beta = 1 (exp = 3/2). 
-!!  It requires the parameter `alimi` in the COMMON block paramsoptS.i:                     
-!>  - the value `alimi` of the screening radius to be considered 0
-!>   @param[in] x REAL*8, value at which the function is computed
-!>
-!>
-!>   Example of usage:
-!>   \code{.f}
-!>        
-!>       alimi=0.001
-!>       write(*,*) 'test dphiso= ', dphib(1.0d0)
-!>  \endcode       
        
        
        
@@ -11317,34 +12171,36 @@ c       write(*,*) alimbc, fjaf_r(alimbc)
 
 
 c######=================================================================
+!> \ingroup MOD
+!> @brief Effective mass in chameleon gravity for an isothermal
+!! profile (beta-model with exponent 3/2).
+!> @details It requires the parameters in the COMMON block
+!! `paramsoptS.i`, in particular:
+!> - (effective) mass profile parameters: `r200, rs, tmass, screen`.
+!!   The background value of the field \f$ \phi_\infty \f$ is given by `tmass`, in
+!!   units of \f$ 10^{-5}c^2 \f$.
+!> - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
+!!   density parameters `Omegam, Olam`, redshift `za`
+!> - cutoff of the fifth force (Y/N) `ncutof=0/1`.
+!>
+!> @param[in] x REAL*8, value at which the function is computed
+!> @return effective mass, in units of \f$ M_{200} \f$
+!> @par Example of usage
+!> \code{.f90}
+!>      h0=70
+!>      Omegam=0.3
+!>      Olam=0.7
+!>      za=0.0
+!>      kmp=16
+!>      r200=1.2
+!>      rs=0.5
+!>      tmass=100.23
+!>      screen=4.3
+!>      ncutof = 1
+!>      write(*,*) tM_iso_CS(2.12d0)
+!> \endcode
+!> @author L. Pizzuti
       function tM_iso_CS(x) 
-!>   @author L. Pizzuti
-!>   @details  compute the effective mass due to chameleon field for a
-!!   Isothermal mass density profile, which exponent is 3/2
-!!  It requires the parameters in the COMMON block paramsoptS.i, in particular:
-!>  - (effective) mass profile parameters: `r200, rs, tmass, screen`. 
-!!  The background field value `tmass` is given by tmass (in unit of 1e-5)  
-!>  - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
-!!  density parameters `Omegam, Omegal`, redshift `za` 
-!>  - cutoff of the fifth force (Y/N) `ncutof=0/1`.                                
-!>   @param[in] x REAL*8, value at which the function is computed
-!>
-!>
-!>   Example of usage:
-!>   \code{.f}
-!>        
-!>       h0=70
-!>       Omegam=0.3
-!>       Omegal=0.7
-!>       kmp=9
-!>       r200=1.2
-!>       rs=0.5
-!>       tmass=100.23
-!>       screen=4.3
-!>       ncutof = 1
-!>       eim = 1.2
-!>       write(*,*) tM_iso_CS(2.12d0)
-!>  \endcode       
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
 
@@ -11387,6 +12243,14 @@ c######=================================================================
 !=======================================================================
         
         
+!> \ingroup MOD
+!> @brief Contribution of the chameleon field to the effective mass,
+!! in units of M200, for the Einasto profile (exponent `eim`).
+!> @details The screening radius `xscCH` must be computed before by
+!! find_xsc().
+!> @param[in] x REAL*8, radius in units of rs
+!> @return contribution of the field to the effective mass, in units
+!!   of \f$ M_{200} \f$
         double precision function dphiE(x)
         
         implicit real*8 (a-h,o-z)
@@ -11416,7 +12280,7 @@ c######=================================================================
         dminf=1
         if (ncutof.gt.0) then
             
-            dminf=dexp(-x*dsqrt(1e-7*screen/phinf))
+            dminf=dexp(-x*rs*dsqrt(1e-7*screen/phinf))
         endif
         
 !       Incomplete gamma function for  fac200
@@ -11459,6 +12323,11 @@ c######=================================================================
 !xmstar*xlumbcg*t/rjaf/(1.+t/rjaf)
 
 
+!> \ingroup MOD
+!> @brief Function whose root is the screening radius of the BCG
+!! alone (Jaffe profile) in chameleon gravity.
+!> @param[in] x REAL*8, radius in units of rjaf
+!> @return value of the function, zero at the screening radius
        double precision function fjaf_r( x )
         implicit real*8 (a-h,o-z)
         implicit integer*4 (i-n)
@@ -11475,6 +12344,10 @@ c######=================================================================
         return
        end 
 
+!> \ingroup MOD
+!> @brief Root of fjaf_r() with the secant method.
+!> @param[in,out] x1 REAL*8, first point
+!> @param[in,out] x2 REAL*8, second point; root in output
        subroutine froot_Jaffe(x1,x2)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -11503,6 +12376,14 @@ c######=================================================================
       end
 
 
+!> \ingroup MOD
+!> @brief Contribution of the chameleon field to the effective mass
+!! of the BCG alone (Jaffe profile), in units of its total mass.
+!> @details The screening radius `xsBCG` must be computed before by
+!! find_xscB(). Not used in the current version.
+!> @param[in] x REAL*8, radius in units of rjaf
+!> @return contribution of the field to the effective mass, in units
+!!   of the total mass of the BCG
       double precision function dphiJ(x)
         implicit real*8 (a-h,o-z)
         implicit integer*4 (i-n)
@@ -11522,7 +12403,7 @@ c######=================================================================
         dminf=1
         if (ncutof.gt.0) then
             
-            dminf=dexp(-x*dsqrt(1e-7*screen/phinf))
+            dminf=dexp(-x*rjaf*dsqrt(1e-7*screen/phinf))
         endif
         
         if (xsBCG.gt.0.0001) then
@@ -11546,6 +12427,12 @@ c######=================================================================
 !General screening implementation
 
 
+!> \ingroup MOD
+!> @brief Function whose root is the screening radius for the
+!! multi-component model (gNFW dark matter, Jaffe BCG, beta-model
+!! gas, NFW galaxies) in chameleon gravity.
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return value of the function, zero at the screening radius
       double precision function fscrtot(x)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -11580,13 +12467,16 @@ c######=================================================================
         
         rhop2 = tm200/(4*pig*rs**3*hfy)*(3-dgami)
         rhos = rhop1*rhop2
-       
 
-       
-       
+
         djaf = (rjaf**3*rhob)/(x+rjaf)+rjaf**2*rhob*dlog(x/(x + rjaf)) 
        
-        dgas = -(rsga1**3 *rhog1)/dsqrt(x**2+rsga1**2)
+        if (kalpha.eq.2) then
+         call gastable(x,xmg,dgas)
+         dgas = -dgas
+        else
+         dgas = -(rsga1**3 *rhog1)/dsqrt(x**2+rsga1**2)
+        endif
         dgal =  -(rst1**3 * rhost1)/(x + rst1)
         ddm =rs**2*(1.0d0-(x/(x +rs))**(2-dgami))*rhos/(-2.0d0+dgami)
         !write(*,*) dgas, rsga1, rhog1
@@ -11596,6 +12486,10 @@ c######=================================================================
       end
       
       
+!> \ingroup MOD
+!> @brief Root of fscrtot() with the secant method.
+!> @param[in,out] x1 REAL*8, first point
+!> @param[in,out] x2 REAL*8, second point; root in output
       subroutine froot_GEN(x1,x2)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -11627,6 +12521,11 @@ c######=================================================================
       
       
 ! This computes the general multicomponent screening. Tested      
+!> \ingroup MOD
+!> @brief Screening radius for the multi-component model in
+!! chameleon gravity (`kmp=17`).
+!> @param[in] xlimit REAL*8, starting radius of the search [Mpc]
+!> @return screening radius [Mpc]
       double precision function ScreenGen(xlimit)
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -11671,47 +12570,54 @@ c######=================================================================
 
 !  fifth force in General multicomponent Chameleon
 !  Validated against the python script
+!> \ingroup MOD
+!> @brief Contribution of the chameleon field to the effective mass
+!! of the multi-component model (`kmp=17`).
+!> @details Compute the term in the effective mass Q*r**2/G*dphi/dr
+!! due to chameleon field for a four multicomponent mass model. It
+!! requires the parameters in the COMMON block `paramsoptS.i`, in
+!! particular:
+!> - (effective) mass profile parameters: `r200, rs, tmass, screen,
+!!   dA3`. The background value of the field \f$ \phi_\infty \f$ is given by
+!!   `tmass`, in units of \f$ 10^{-5}c^2 \f$.
+!> - the BCG parameters: `xlumbcg, xmstar, rjaf`.
+!> - The baryonic parameters: rhog1, rsga1, rhost1, rst1
+!> - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
+!!   density parameters `Omegam, Olam`, redshift `za`
+!> - mass model `kmp`
+!> - the value of the screening radius `xsccH` previously computed
+!!   by ScreenGen
+!>
+!> @param[in] x REAL*8, value at which the function is computed
+!> @return contribution of the field to the effective mass [solar
+!!   masses]
+!> @par Example of usage
+!> \code{.f90}
+!>      rs = 0.5
+!>      r200 = 1.9
+!>      tmass = 10.0d0
+!>      screen = 0.5
+!>      dA3 = 1.4
+!>      xlumbcg = 4.9e11
+!>      xmstar = 4.6
+!>      rjaf = 0.039
+!>
+!>      h0=70
+!>      Omegam=0.3
+!>      Olam=0.7
+!>      za=0.44
+!>      rhog1 = 1e14
+!>      rsga1 = 0.14
+!>      rhost1 = 2e13
+!>      rst1 = 0.36
+!>      xlim = 1.0e-6
+!>      xsc = ScreenGen(xlim)
+!>      write(*,*) "Value of the screeining:", xsc
+!>      xscCH = xsc
+!>      write(*,*) "Value of the effective mass:", dphiGen(2.0d0)
+!> \endcode
+!> @author L. Pizzuti
       double precision function dphiGen(x)
-!>   @author L. Pizzuti
-!>   @details  compute the term in the effective mass  Q*r**2/G*dphi/dr 
-!!   due to chameleon field for a four multicomponent mass model.  
-!!  It requires the parameters in the COMMON block paramsoptS.i, in particular:
-!>  - (effective) mass profile parameters: `r200, rs, tmass, screen, dA3`.
-!!  The background field value `tmass` is given in unit of 1e-5 c**2.  
-!>  - the BCG parameters: `xlumbcg, xmstar, rjaf`.
-!>  - The baryonic parameters: rho1g, rsga1, rhost1, rst1 
-!>  - cosmological parameters: hubble constant `h0` (in km/s/Mpc),
-!!  density parameters `Omegam, Omegal`, redshift `za`                                 
-!>  - mass model `kmp` 
-!>  - the value of the screening radius `xsccH` previously computed by ScreenGen 
-!>   @param[in] x REAL*8, value at which the function is computed
-!>
-!>
-!>   Example of usage:
-!>   \code{.f}
-!>       rs = 0.5
-!>       r200 = 1.9
-!>       tmass = 10.0d0
-!>       screen = 0.5
-!>       dA3 = 1.4
-!>       xlumbcg = 4.9e11
-!>       xmstar = 4.6
-!>       rjaf = 0.039
-!>       
-!>       h0=70
-!>       Omegam=0.3
-!>       Olam=0.7
-!>       za=0.44
-!>       rhog1 = 1e14
-!>       rsg1  = 0.14
-!>       rhost1 = 2e13
-!>       rst1 = 0.36
-!>       xlim = 1.0e-6
-!>       xsc = ScreenGen(xlim)
-!>       write(*,*) "Value of the screeining:", xsc
-!>       xscCH = xsc
-!>       write(*,*) "Value of the effective mass:", dphiGen(2.0d0)
-!>  \endcode       
 
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -11754,6 +12660,11 @@ c######=================================================================
        dtrep2 = dlog(-xsc+ dsqrt(xsc**2 + rsga1**2))
        dtre = rsga1**3*rhog1*(dtrep1+dtrep2)  
        
+       if (kalpha.eq.2) then   !minus the mass of the gas/(4 pi)
+        dtre=0.0d0
+        if (xsc.gt.xlimit) dtre=-gasmass(xsc)/(4*pig)
+       endif
+
        dquat=-rst1**3*rhost1*(rst1/(xsc + rst1)+dlog(xsc + rst1))
        
        Ctot = Facda*(duno + ddue + dtre + dquat)
@@ -11769,6 +12680,7 @@ c######=================================================================
             dtrp13 = -(x/dsqrt(x**2 + rsga1**2)) 
             dtrp23 = - dlog(-x + dsqrt(x**2 + rsga1**2))
             dtre3 = rsga1**3*rhog1* ( dtrp13 + dtrp23)
+            if (kalpha.eq.2) dtre3 = gasmass(x)/(4*pig)
              
             dquat4 = rst1**3*rhost1*(rst1/(x+rst1)+dlog(x + rst1) )
             
@@ -11778,6 +12690,8 @@ c######=================================================================
        else
              Ctot=Facda*(2*rjaf**3*rhob+rsga1**3*rhog1*dlog(rsga1**2) - 
      -         2*rst1**3*rhost1*(1.0d0+dlog(rst1)) )/2
+             if (kalpha.eq.2) Ctot=Facda*(rjaf**3*rhob -
+     -         rst1**3*rhost1*(1.0d0+dlog(rst1)) )
      
             dun1=x**(3.0-dgami)*(1.0d0+x/rs)**(-dgami)*(x+rs)**(dgami)
             duno1 = dun1*rhos*hfx/(3.0d0-dgami) 
@@ -11786,6 +12700,7 @@ c######=================================================================
             dtrp13 = -(x/dsqrt(x**2 + rsga1**2)) 
             dtrp23 = - dlog(-x + dsqrt(x**2 + rsga1**2))
             dtre3 = rsga1**3*rhog1* ( dtrp13 + dtrp23)
+            if (kalpha.eq.2) dtre3 = gasmass(x)/(4*pig)
              
             dquat4 = rst1**3*rhost1*(rst1/(x+rst1)+dlog(x + rst1) )
             
@@ -11799,6 +12714,15 @@ c######=================================================================
       end
 
 !     validated!!!  
+!> \ingroup MOD
+!> @brief Total effective mass [solar masses] of the multi-component
+!! model in chameleon gravity (`kmp=17`): gNFW dark matter with
+!! inner slope A3, Jaffe BCG, gas (beta-model with beta=1), NFW
+!! galaxies and the contribution of the field, dphiGen().
+!> @details The screening radius `xscCH` must be computed before by
+!! ScreenGen().
+!> @param[in] x REAL*8, radius [Mpc]
+!> @return effective mass [solar masses]
       double precision function tmass_Gen(x)     
        implicit real*8 (a-h,o-z)
        implicit integer*4 (i-n)
@@ -11841,6 +12765,12 @@ c######=================================================================
        tmg3 = ((xd)**(3.0d0-dgami)*rhos*h2x)/(xd**3*(3-dgami))
        tmg4 = (rhost1*dlog( 1.0d0 + xstar) )/xstar**3
        
+       if (kalpha.eq.2) then
+        tmg1 = rhob/(xj**2 + xj**3)
+        tmg2 = -rhost1/(xstar**2*(1.0d0+xstar))
+     &         +gasmass(x)/(4*pig*x**3)
+       endif
+       
        tmgen = 4*pig*x**3*(tmg1 +tmg2 + tmg3 + tmg4)
        if (screen.ne.0.and.tmass.ne.0) then  
          dphir= dphiGen(x)
@@ -11855,42 +12785,52 @@ c######=================================================================
 !=======================================================================
 
 !> \ingroup MAM
+!> @brief Effective mass in Refracted Gravity: beta-model for the
+!! gas, NFW for the galaxies and the BCG.
+!> @details Computes the analytic expression for the effective mass
+!! (in solar masses) in Refracted Gravity (RG) assuming a beta-model
+!! for the gas and a NFW profile for the galaxies. The other mass
+!! component is given by the BCG with the free parameters `rjaf`,
+!! `xmstar`. It requires the inclusion of `paramsoptS.i` and a
+!! definition of `rjaf`, `xmstar`, `xlumbcg`, cosmology (`h0`,
+!! `Omegam`, `Olam`,`za`), as well as the modified gravity
+!! parameters, expressed by `tmass` (epsilon 0), `screen` (log10 of
+!! critical density) and `dA3` (steepness), as well as the baryonic
+!! profile parameters `rhog1`, `rsga1`, `rhost1`, `rst1`.
+!> @param[in] x REAL*8, radius in Mpc
+!> @return effective mass [solar masses]
+!> @par Example of usage
+!> \code{.f90}
+!>      rjaf=0.03d0
+!>      xlumbcg=492000000000.0d0
+!>      xmstar=4.3
+!>
+!>      ! Cosmology
+!>      h0=70
+!>      Omegam=0.3
+!>      Olam=0.7
+!>      za=0.44
+!>      ! gas and galaxies: with zero uncertainties fbars() uses the
+!>      ! values of rho0gas, rsgas, rhostar, rstar
+!>      kalpha=1
+!>      rho0gas=2.5d14
+!>      rsgas=0.38
+!>      rhostar=3.5d13
+!>      rstar=0.37
+!>      srhoga=0
+!>      srsga=0
+!>      srhost=0
+!>      srstar=0
+!>      ! RG
+!>      tmass=0.089d0
+!>      dA3=0.47d0
+!>      screen=14.6
+!>
+!>      write(*,*) rgmass(1.2d0)
+!> \endcode
+!> @author V. Broccolato, L. Pizzuti, F. Fantoccoli
       double precision function rgmass(x)  
-!>  @author V. Broccolato, L. Pizzuti, F. Fantoccoli      
-!>  @details This function computes the analytic expression 
-!!  for the radial gravitational potential in Refracted Gravity (RG)
-!!  assuming a NFW profile for the gas and galaxy distribution with fixed 
-!!  parameters. The other mass component is given by the BCG with the free
-!!  parameters `rjaf`, `xmstar`.
-!>  It requires the inclusion of 'paramsoptS.i' and a definition of `rjaf`,
-!!  `xmstar`, `xlumbcg`, cosmology (`h0`, `Omegam`, `Olam`,`za`), as well as the
-!!  modified gravity parameters, expressed by `tmass` (epsilon 0), `screen`
-!!  (log10 of critical density) and `dA3` (steepness), as well as the  
-!!  baryonic profile parameters `rho0gas`, `rsgas`. 
 
-!>
-!>   @param[in] R radius in Mpc
-!>
-!>   Example of usage:
-!>
-!>   \code{.f}
-!>   rjaf=0.03d0
-!>   xlumbcg=492000000000.0d0
-!>   xmstar=4.3
-!>
-!>   !Cosmology
-!>   h0=70
-!>   Omegam=0.3
-!>   Olam=0.7
-!>   za=0.44
-!>   !RG
-!>   tmass=0.089d0
-!>   dA3=0.47d0
-!>   screen=14.6
-
-
-!>   write(*,*) rgmass(1.2d0)
-!>   \endcode
       
       
       implicit real*8 (a-h,o-z)
@@ -11908,12 +12848,7 @@ c######=================================================================
       !rsgas= 0.12   !0.813 !Mpc
       !rho0gas=89.08e13  
       
-       if (srhoga.eq.0) rhog1 = rho0gas
-       if (srsga.eq.0)  rsga1 = rsgas
-       
-       
-       if (srhost.eq.0) rhost1 = rhostar
-       if (srstar.eq.0) rst1 = rstar
+       call setbaryons()
       
        !Test for using r200 as rhog1
        !if (srhoga.eq.0) rhog1 = r200 * 1e13
@@ -11950,11 +12885,7 @@ c######=================================================================
       ! ===========================
       
       !NEW! Density gas and galaxies:
-      if (kalpha.eq.1) then
-       rhogas = rhog1/(1.0d0 +(x/rsga1)**2)**(3.0d0/2)
-      else
-       rhogas = rhog1/(1.0d0 +(x/rsga1)**2)
-      endif
+      rhogas = gasdens(x)
       rhogal = rhost1/( x/rst1 * (1.0d0 + x/rst1)**2)
       
       rhotot=rhobcg + rhogas + rhogal  !rhobar
@@ -11977,6 +12908,19 @@ c######=================================================================
  
 C ========================== I/O ROUTINES ==============================
 
+!> \ingroup UTIL
+!> @brief Read a file with the projected phase space.
+!> @details The first two lines are skipped; the columns are:
+!! distance [kpc], velocity [km/s], error [km/s] and, if requested,
+!! the weight.
+!> @param[in] fname CHARACTER*(*), name of the file
+!> @param[in] nweigh INTEGER*4, if 0 there is no column of weights
+!> @param[out] di REAL*8 array(25000), projected distances [Mpc]
+!> @param[out] ve REAL*8 array(25000), line-of-sight velocities
+!!   [km/s]
+!> @param[out] eve REAL*8 array(25000), velocity errors [km/s]
+!> @param[out] ww REAL*8 array(25000), weights
+!> @param[out] npg INTEGER*4, number of galaxies
       subroutine read_phase_space_file(fname,nweigh,di,ve, eve, ww, npg)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -11992,10 +12936,9 @@ C ========================== I/O ROUTINES ==============================
 
       open(10,file=fname,status='old')
 
-      read(10,'(A)') line
-      read(10,'(A)') line
-
       j = 0
+      read(10,'(A)',end=200) line
+      read(10,'(A)',end=200) line
  100  continue
       if (nweigh.eq.0) then
          read(10,*,end=200) dkpc, vkms, evkms
@@ -12005,6 +12948,10 @@ C ========================== I/O ROUTINES ==============================
       endif
 
       j = j + 1
+      if (j.gt.iga) then
+         write(*,*) 'ERROR: more than ',iga,' galaxies in ',trim(fname)
+         stop 'ERROR: too many galaxies'
+      endif
       di(j)  = dkpc / 1.d3
       ve(j)  = vkms
       eve(j) = evkms
@@ -12021,6 +12968,14 @@ C ========================== I/O ROUTINES ==============================
  
 !c =====================================================================
 
+!> \ingroup UTIL
+!> @brief Copy a data-set in the COMMON block `datarv.i`.
+!> @param[in] di REAL*8 array(25000), projected distances [Mpc]
+!> @param[in] ve REAL*8 array(25000), line-of-sight velocities
+!!   [km/s]
+!> @param[in] eve REAL*8 array(25000), velocity errors [km/s]
+!> @param[in] ww REAL*8 array(25000), weights
+!> @param[in] npg INTEGER*4, number of galaxies
       subroutine load_population(di, ve, eve, ww, npg)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
@@ -12155,8 +13110,4 @@ c    else:
 c        out=-Facda/(x)+Facda*(1/x+np.log(x/(1+x)))+phinf
 c    return out
 
-
-
-
-        
 

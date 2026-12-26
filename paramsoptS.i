@@ -15,7 +15,8 @@
      &     nscr,kgas,kmp,kbcg,kani,nb2,nhone1,nhone2,Nsample,nexpo,kfs2,
      &     nhs,ipar(11),njaf,nxmas,nbs,nhone,knfit,nrs,nrc,kintd,kbdt,
      &     kbary,kopt,kpro,kanbcg,ncutof,kscr,kintrv,krunits,kdbcg,nA3,
-     &     kalpha,naddlens, nLogP, kprmas, noPrior
-
-
-
+     &     kalpha,naddlens, nLogP, kprmas, noPrior,
+     &     kLogScl,nweigh,nlcol,klcol(20),kxmfile
+c     second component of the gas (kalpha=2)
+       common /gas2/rho0gas2,rsgas2,srhoga2,srsga2,rhog2,rsga2,
+     &     betag1,betag2

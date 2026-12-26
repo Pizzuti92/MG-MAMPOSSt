@@ -1,0 +1,22 @@
+/** @defgroup MAM Likelihood and Jeans equation
+    @brief The core of the MAMPOSSt method: likelihood, Jeans equation, mass, number density and anisotropy profiles.
+
+    The central routine is mamposst(), which computes the tabulated \f$ -\ln\mathcal{L} \f$ or runs the MCMC.
+    For each point of the parameter space the calls are
+
+    mamposst() → vmaxlik() → sr2int(), sr2out() (radial velocity dispersion) → gwenu() (projected phase space).
+
+    All the routines take the parameters of the model from the COMMON block `paramsoptS.i`. */
+/** @defgroup MCMC MCMC and optimization
+    @brief Exploration of the parameter space: priors, random walk, acceptance criterion, output of the chain and objective functions of the optimizers. */
+/** @defgroup MOD Modified gravity
+    @brief Effective mass profiles and screening radii in chameleon and DHOST gravity.
+
+    The names of the routines follow the same scheme: `dphi...` is the contribution of the field to the effective mass,
+    `tM_...` the total effective mass, `find_...`, `froot_...` and `Screen...` compute the screening radius. */
+/** @defgroup WL Lensing
+    @brief Simulated lensing likelihood in GR, chameleon and DHOST gravity. */
+/** @defgroup BCG BCG and baryons
+    @brief Internal kinematics of the Brightest Cluster Galaxy and mass profiles of the gas and of the galaxies. */
+/** @defgroup UTIL Statistics and utilities
+    @brief Robust statistics, sorting, interpolation and input/output. */

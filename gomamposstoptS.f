@@ -287,6 +287,17 @@ C     following parameters:
 c     for beta =1 or beta = 2/3 in the beta model of the gas
       kalpha = 0 !Default: beta = 2/3
 
+c     second component of the gas and slopes, only for kbeta=2
+      rho0gas2 = 0.0d0
+      rsgas2 = 0.05d0
+      srhoga2 = 0.0d0
+      srsga2 = 0.0d0
+      betag1 = 1.0d0
+      betag2 = 1.0d0
+
+c     default format of the lensing file
+      nlcol = 0
+
 c
 c     limiting value for the screening radius to be considered zero       
       alimi=0.0001
@@ -296,7 +307,7 @@ c     Exponential cutoff for the fifth force in Chameleon gravity?
       ncutof=1
 
 c     Option used for the analysis of the FS2 survey on rc 
-c     this sets rc = 4rs for Euclid clusters
+c     this sets rc = 2rs for Euclid clusters
       kfs2 = 1
 
 c     Options to have flat priors in beta and beta0 while the other parameters 
@@ -319,6 +330,13 @@ c     Free rbeta for gT or gOM models
       
       !Default: no lensing
       nlens = 0
+      !Default parameters of the lensing likelihood 
+      wr2 = 0.1d0
+      wr = 0.3d0
+      wx = 0.5d0
+
+      !Default: flat priors in log(r200) and log(rs)
+      kLogScl = 1
      
       nLogP=0 !Set equal to 0 to explore the phi space using the logarithm
                ! of the parameter. 
@@ -527,7 +545,7 @@ c********** parameters input guess values ******************************
                 read(buffer, *, iostat=ios) rbetag
                 if (ios.eq.-1) then
                     ios=0
-                    cbe0g=1.0d0
+                    rbetag=1.0d0
                     
                 endif
                 rbeta=rbetag
@@ -707,7 +725,8 @@ c                write(*,*) 'psdfopsodfpsodfpsdop', xlumbcg, rabcg
                     case('gNFW_CDE') !gNFW clustering DE
                       kmp = 18
                     case('NL') !Non Local potential of the form dphi/dr = dphi_N/dr + A/r
-                      kmp = 19 !To be implemented
+                      write(*,*) 'M(r) = NL: model not yet implemented'
+                      stop('ERROR: model not yet implemented')
                     case('Galileon_VS') !Galileon Vainsthein model
                       kmp = 20
                     case default
@@ -837,7 +856,46 @@ c                write(*,*) 'psdfopsodfpsodfpsdop', xlumbcg, rabcg
                     ios=0
                     srstar=0.0d0
                 endif 
-            case ('kbeta') ! exponent for beta model of gas: alpha = 2/3 or 1
+c     double beta-model (kbeta=2): second component and slopes
+            case ('rho0gas2')
+                read(buffer, *, iostat=ios) rho0gas2
+                if (ios.eq.-1) then
+                    ios=0
+                    rho0gas2=0.0d0
+                endif
+                rho0gas2=rho0gas2*1.0e13
+            case ('rsgas2')
+                read(buffer, *, iostat=ios) rsgas2
+                if (ios.eq.-1) then
+                    ios=0
+                    rsgas2=0.05d0
+                endif
+            case ('srhoga2')
+                read(buffer, *, iostat=ios) srhoga2
+                if (ios.eq.-1) then
+                    ios=0
+                    srhoga2=0.0d0
+                endif
+                srhoga2=srhoga2*1.0e13
+            case ('srsga2')
+                read(buffer, *, iostat=ios) srsga2
+                if (ios.eq.-1) then
+                    ios=0
+                    srsga2=0.0d0
+                endif
+            case ('betagas1')
+                read(buffer, *, iostat=ios) betag1
+                if (ios.eq.-1) then
+                    ios=0
+                    betag1=1.0d0
+                endif
+            case ('betagas2')
+                read(buffer, *, iostat=ios) betag2
+                if (ios.eq.-1) then
+                    ios=0
+                    betag2=1.0d0
+                endif
+            case ('kbeta') ! gas: beta=2/3 (0), beta=1 (1), double (2)
                 read(buffer, *, iostat=ios) kalpha
                 if (ios.eq.-1) then
                     ios=0
@@ -941,6 +999,31 @@ c   ******** now we read the prior type (flat or Gaussian) ************
                 if (ios.eq.-1) then
                     ios=0
                     ipriorBeta0=0
+                endif
+            case ('delta1') !lensing: sigma(r200)/r200 (sigma_ell for DHOST)
+                read(buffer, *, iostat=ios) wr2
+                if (ios.eq.-1) then
+                    ios=0
+                    wr2=0.1d0
+                endif
+            case ('delta2') !lensing: sigma(rs)/rs (sigma_lss for DHOST)
+                read(buffer, *, iostat=ios) wr
+                if (ios.eq.-1) then
+                    ios=0
+                    wr=0.3d0
+                endif
+            case ('delta3') !lensing: r200-rs correlation (ngal for DHOST)
+                read(buffer, *, iostat=ios) wx
+                if (ios.eq.-1) then
+                    ios=0
+                    wx=0.5d0
+                endif
+            case ('LogScalePrior') !flat priors in log(r200), log(rs) (1)
+                                   !or in r200, rs (0)
+                read(buffer, *, iostat=ios) kLogScl
+                if (ios.eq.-1) then
+                    ios=0
+                    kLogScl=1
                 endif
             case ('LogMCPrior')
                 read(buffer, *, iostat=ios) kprmas
@@ -1113,6 +1196,8 @@ c*********** parameter limits ******************************************
                     ios=0
                     naddlens=0
                 endif
+            case ('lensing_columns') !meaning of the columns of the file
+                call lenscols(buffer)
             case ('nLogP')    
                 read(buffer, *, iostat=ios) nLogP
                 if (ios.eq.-1) then
@@ -1151,7 +1236,49 @@ c*********** parameter limits ******************************************
       !Euclid mock data
       
       if (naddlens.eq.0) noPrior = 0
+
+      kxmfile=0
+      if (naddlens.eq.1) then
+         if (nlens.ne.1) stop 'ERROR: lensing_file=1 requires nlens=1'
+c     default columns, if they are not given
+         if (nlcol.eq.0) then
+            if (kmp.eq.10.or.kmp.eq.17) then
+               call lenscols('r200 rs gamma -logP')
+            elseif (kmp.eq.8) then
+               call lenscols('r200 rs A1 A2 -logP')
+            else
+               call lenscols('r200 rs -logP')
+            endif
+         endif
+         do i=1,nlcol
+            if (klcol(i).eq.8.or.klcol(i).eq.9) kxmfile=1
+         enddo
+         if (kxmfile.eq.1.and.kbcg.eq.0.and.kmp.ne.13.and.kmp.ne.17)
+     &    stop 'ERROR: xmstar in the lensing file requires BCG=1'
+      endif
        
+      if (nlens.eq.1.and.naddlens.eq.0) then
+        if (kmp.eq.8) then
+         if (wr2.le.0.or.wr.lt.0) stop('ERROR: delta1, delta2 < 0')
+        else if (wr2.le.0.or.wr.le.0.or.dabs(wx).ge.1.d0) then
+         stop('ERROR: lensing needs delta1,delta2>0 and |delta3|<1')
+        endif
+        if (kmp.eq.13.or.kmp.eq.14) then
+         write(*,*) 'WARNING: no r200,rs lensing prior for this M(r)'
+        endif
+      endif
+
+      if (kmp.eq.9.and.eim.lt.2.0d0) then
+        stop('ERROR: mNFW_GC requires eim >= 2 (2=NFW, 3=Hernquist)')
+      endif
+
+      if (nrbeta.ge.1.and.(ifreeBeta.eq.0.or.(kani.ne.21.and.
+     &    kani.ne.41.and.kani.ne.8))) then
+        write(*,*) 'rbeta is not a free parameter: nrbeta set to 0'
+        nrbeta=0
+      endif
+
+      km2=0
       kmody=0 !modified gravity models that do not support bcg  
       if(kmp.eq.9) kmody=1
       if(kmp.eq.11.or.kmp.eq.12.or.kmp.eq.15.or.kmp.eq.16) kmody=1
@@ -1173,11 +1300,32 @@ c*********** parameter limits ******************************************
         !and the baryons
         kbcg = 1
         kbary = 1
+        if (kalpha.eq.2.and.min(betag1,betag2).le.2.d0/3.d0) then
+c     the field of a gas with density steeper than r^-2 is finite
+         stop 'ERROR: mTotal_GC requires betagas1,betagas2 > 2/3'
+        elseif (kalpha.eq.0) then
+         write(*,*) 'mTotal_GC: gas profile available only for beta=1'
+         write(*,*) 'or for the double beta-model: setting kbeta=1'
+         kalpha = 1
+        endif
       endif
 
 c************************************************************************
 
       
+      if ((kmp.eq.6.or.kmp.eq.12).and.eim.le.0.d0) 
+     &  stop 'ERROR: the Einasto models require eim > 0'
+      if (knfit.eq.3.and.al.ge.0.d0) 
+     &  stop 'ERROR: N(R)=beta requires al < 0'
+      if ((kbcg.eq.1.or.kmp.eq.13).and.rjafg.le.0.d0)
+     &  stop 'ERROR: the BCG requires rjafg > 0'
+      if (kbary.eq.1.and.(rsgas.le.0.d0.or.rstar.le.0.d0))
+     &  stop 'ERROR: baryons require rsgas > 0 and rstar > 0'
+      if (kalpha.lt.0.or.kalpha.gt.2) stop 'ERROR: kbeta must be 0,1,2'
+      if (kbary.eq.1.and.kalpha.eq.2.and.(rsgas2.le.0.d0.or.
+     &    rho0gas2.lt.0.d0.or.betag1.le.0.d0.or.betag2.le.0.d0))
+     &  stop 'ERROR: kbeta=2 requires rsgas2,betagas1,betagas2 > 0'
+
       r2toput = r200g
       rstoput = rsg
       if (kprmas.eq.1) then
@@ -1191,39 +1339,39 @@ c************************************************************************
       endif
       
       if(r2toput.gt.r2up.or.r2toput.lt.r2low) then
-         Stop('ERROR: GUESS VALUE r200 EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE r200 EXCEEDS PARAMETER LIMITS')
       endif 
       if(rstoput.gt.rsup.or.rstoput.lt.rslow) then
-         Stop('ERROR: GUESS VALUE rs EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE rs EXCEEDS PARAMETER LIMITS')
       endif 
       if(rcg.gt.rcup.or.rcg.lt.rclow) then
-         Stop('ERROR: GUESS VALUE rc EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE rc EXCEEDS PARAMETER LIMITS')
       endif 
       if(cbeg.gt.bup.or.cbeg.lt.blow) then
-         Stop('ERROR: GUESS VALUE beta EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE beta EXCEEDS PARAMETER LIMITS')
       endif 
             if(tmassg.gt.tmup.or.tmassg.lt.tmlow) then
-         Stop('ERROR: GUESS VALUE A1 EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE A1 EXCEEDS PARAMETER LIMITS')
       endif 
             if(screeg.gt.scrup.or.screeg.lt.scrlow) then
-         Stop('ERROR: GUESS VALUE A2 EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE A2 EXCEEDS PARAMETER LIMITS')
       endif
       if(dA3g.gt.dA3up.or.dA3g.lt.dA3low) then
-         Stop('ERROR: GUESS VALUE A3 EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE A3 EXCEEDS PARAMETER LIMITS')
       endif
       
       if(cbe0g.lt.cb0low.or.cbe0g.gt.cb0up) then
-         Stop('ERROR: GUESS VALUE cbe0g EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE cbe0g EXCEEDS PARAMETER LIMITS')
       endif
       
       if(rjafg.lt.rjalow.or.rjafg.gt.rjaup) then
-         Stop('ERROR: GUESS VALUE rjafg EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE rjafg EXCEEDS PARAMETER LIMITS')
       endif
       if(xmstarg.lt.xmalow.or.xmstarg.gt.xmaup) then
-         Stop('ERROR: GUESS VALUE xmstarg EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE xmstarg EXCEEDS PARAMETER LIMITS')
       endif
       if(rbetag.lt.rbetalow.or.rbetag.gt.rbetaup) then
-         Stop('ERROR: GUESS VALUE xmstarg EXCEEDES PARAMETER LIMITS')
+         Stop('ERROR: GUESS VALUE rbetag EXCEEDS PARAMETER LIMITS')
       endif    
 
       tmass=tmassg          !set the mass to the guess value
@@ -1250,6 +1398,8 @@ c***********************************************************************
        !Define gas and gal mass
        rhog1 = rho0gas
        rsga1 = rsgas
+       rhog2 = rho0gas2
+       rsga2 = rsgas2
        
        rhost1 = rhostar
        rst1 = rstar
@@ -1327,9 +1477,14 @@ c
        open(81,file=fbcg,status='old') 
       endif
       
-      if (kbcg.eq.1.and.kbary.eq.1) then
+      if (kbary.eq.1) then
        open(83,file=fbary,status='unknown')
-       write(83,'(4(a13,2x))') 'rhogas', 'rsgas', 'rhostar', 'rstar'
+       if (kalpha.eq.2) then
+        write(83,'(6(a13,2x))') 'rhogas','rsgas','rhostar','rstar',
+     &    'rhogas2','rsgas2'
+       else
+        write(83,'(4(a13,2x))') 'rhogas','rsgas','rhostar','rstar'
+       endif
       endif
       !TEST 
       
@@ -1484,6 +1639,7 @@ c     output a binned number density profile N(R)
             enddo
          endif
          lx=l-1
+         if (lx.lt.2) cycle
          call robusti(xx,lx,ibwt,cx,zero)
          area=pig*(xx(lx)*xx(lx)-xx(1)*xx(1))
          bj=cx
@@ -1565,10 +1721,10 @@ c     Hernquist
 c     Here computes sigma_los 
 
       call dsort(rso,vso,nga,2)
-      nbins=int(sqrt(float(nga)))/2.
+      nbins=max(int(sqrt(float(nga))/2.),1)
       npbin=nga/nbins
       do j=1,nbins
-         bins(j)=rso((j-1)*npbin)
+         bins(j)=rso(max((j-1)*npbin,1))
          bins(j+1)=rso(j*npbin)
       enddo
 

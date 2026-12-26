@@ -62,6 +62,13 @@ def read_params_block(path: str, mod1=None, mod2=None, r200=None) -> dict[str, A
         "srhoga":  Spec(ffloat, 0.5e13, post=lambda x: x * 1e13),
         "srsga":   Spec(ffloat, 0.1),
 
+        # gas: beta=2/3 (0), beta=1 (1), double beta-model (2)
+        "kbeta":    Spec(int,    0),
+        "rho0gas2": Spec(ffloat, 0.0, post=lambda x: x * 1e13),
+        "rsgas2":   Spec(ffloat, 0.05),
+        "betagas1": Spec(ffloat, 1.0),
+        "betagas2": Spec(ffloat, 1.0),
+
         "eim":     Spec(ffloat, 1.0),
 
         "M(r)":    Spec(str,    "NFW"),
@@ -69,6 +76,11 @@ def read_params_block(path: str, mod1=None, mod2=None, r200=None) -> dict[str, A
         "FreeBeta":Spec(int,    0),
 
         "nA2":     Spec(int,    0),
+        # needed to find which parameters are free
+        "nrc":     Spec(int,    1),
+        "nrs":     Spec(int,    1),
+        "nbeta":   Spec(int,    1),
+        "AcceptAll": Spec(int,  0),
 
         "nmcmc":   Spec(int,   1),
         # bounds: default depedndent from mod1/mod2/r200 
@@ -148,8 +160,68 @@ def format_uncertainty(val, plus, minus, ndigits=2):
 #    return "${:.2f}^".format(number[0])+"{+"+"{:.2f} ".format(number[1])+"}_{-"+"{:.2f}".format(number[2])+"}$"
 
 
+#Gas profiles: the same as in the functions gasdens, gasmass, gastable of MAM.f
+_XGL, _WGL = np.polynomial.legendre.leggauss(100)
+
+def gas_dens(r, rhog, rg, kalpha=1, rhog2=0.0, rg2=0.05, b1=1.0, b2=1.0):
+    """
+    Density of the gas: beta-model with beta=2/3 (kalpha=0) or beta=1
+    (kalpha=1), or double beta-model (kalpha=2), eq. (11) of Xue & Wu (2000):
+    rho^2 = rhog^2*(1+(r/rg)^2)^(-3*b1) + rhog2^2*(1+(r/rg2)^2)^(-3*b2)
+    """
+    x1 = 1.0 + (r/rg)**2
+    if kalpha == 1:
+        return rhog/x1**1.5
+    if kalpha == 2:
+        x2 = 1.0 + (r/rg2)**2
+        return np.sqrt(rhog**2*x1**(-3.0*b1) + rhog2**2*x2**(-3.0*b2))
+    return rhog/x1
+
+def gas_mass(r, rhog, rg, kalpha=1, rhog2=0.0, rg2=0.05, b1=1.0, b2=1.0):
+    """
+    Mass of the gas inside r. Numerical integral for the double beta-model.
+    """
+    xg = r/rg
+    if kalpha == 1:
+        return 4*np.pi*rg**3*rhog*(np.arcsinh(xg) - xg/np.sqrt(1 + xg**2))
+    if kalpha == 2:
+        L = np.log(1e6)
+        if np.ndim(rhog + rg + rhog2 + rg2 + r) == 0:   # faster for one point
+            rr = r*np.exp(-0.5*L*(1.0 - _XGL))
+            return 2*np.pi*L*np.dot(_WGL, rr**3*gas_dens(rr, rhog, rg, 2,
+                                                         rhog2, rg2, b1, b2))
+        r = np.asarray(r, dtype=float)
+        out = 0.0
+        for xk, wk in zip(_XGL, _WGL):
+            rr = r*np.exp(-0.5*L*(1.0 - xk))
+            out = out + wk*gas_dens(rr, rhog, rg, 2, rhog2, rg2, b1, b2)*rr**3
+        return 4*np.pi*0.5*L*out
+    return 4*np.pi*rg**2*rhog*(r - rg*np.arctan(xg))
+
+def gas_pot(r, rhog, rg, kalpha=1, rhog2=0.0, rg2=0.05, b1=1.0, b2=1.0):
+    """
+    Integral of rho*r from r to infinity (it needs b1, b2 > 2/3)
+    """
+    if kalpha != 2:
+        return rg**3*rhog/np.sqrt(r**2 + rg**2)
+    L = np.log(1e5)
+    if np.ndim(rhog + rg + rhog2 + rg2 + r) == 0:   # faster for one point
+        rr = r*np.exp(0.5*L*(1.0 + _XGL))
+        out = np.dot(_WGL, rr**2*gas_dens(rr, rhog, rg, 2, rhog2, rg2, b1, b2))
+    else:
+        out = 0.0
+        for xk, wk in zip(_XGL, _WGL):
+            rr = r*np.exp(0.5*L*(1.0 + xk))
+            out = out + wk*gas_dens(rr, rhog, rg, 2, rhog2, rg2, b1, b2)*rr**2
+    rm = r*np.exp(L)
+    dm = gas_dens(rm, rhog, rg, 2, rhog2, rg2, b1, b2)
+    slope = np.log(dm/gas_dens(1.01*rm, rhog, rg, 2, rhog2, rg2, b1, b2))/np.log(1.01)
+    return 0.5*L*out + dm*rm**2/(slope - 2.0)
+
+
 #Functions for the general screening Treatment
-def fscrtot(r,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,rhob,gam,rj):
+def fscrtot(r,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,rhob,gam,rj,
+            kalpha=1, rhog2=0.0, rg2=0.05, b1=1.0, b2=1.0):
      """
     Auxiliary function for the computation of the screening radius assuming 
     four mass components-modeling in Chameleon Gravity. Dark Matter is modeled 
@@ -198,7 +270,7 @@ def fscrtot(r,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,rhob,gam,rj):
      
      
      return phinf + Facda * (
-         ((rj**3 *rhob)/(r + rj) - (rg**3 *rhog)/np.sqrt(r**2 + rg**2) + (
+         ((rj**3 *rhob)/(r + rj) - gas_pot(r,rhog,rg,kalpha,rhog2,rg2,b1,b2) + (
     rs**2*(1 - (r/(r + rs))**(
        2 - gam)) *rhos)/(-2 + gam) - (
     rstar**3 * rhostar)/(r + rstar)) + (rj**2 *rhob * np.log(r/(r + rj)) ) )
@@ -207,7 +279,8 @@ def fscrtot(r,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,rhob,gam,rj):
            
            
 def ScreenTot(Q,phinf,r200,rs,rhostar,rstar,rhog,rg,rhob,gam,rj,
-             z = 0.0, H0 = 70,  Om = 0.3, Ol = 0.7):
+             z = 0.0, H0 = 70,  Om = 0.3, Ol = 0.7,
+             kalpha=1, rhog2=0.0, rg2=0.05, b1=1.0, b2=1.0):
     """
     This function computes the screening radius of a  
     four mass components-modeled cluster in Chameleon Gravity. Dark Matter is modeled 
@@ -254,27 +327,17 @@ def ScreenTot(Q,phinf,r200,rs,rhostar,rstar,rhog,rg,rhob,gam,rj,
     """
     rhos = rhos_gNFW(r200, rs, gam, z, H0,  Om, Ol)
     def fgen2(y):
-        return fscrtot(y,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,rhob,gam,rj)
+        return fscrtot(y,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,rhob,gam,rj,
+                       kalpha=kalpha, rhog2=rhog2, rg2=rg2, b1=b1, b2=b2)
+    #the function increases with the radius: it has at most one zero
     limit=1e-6
-    xsc=limit
-    x0=limit   
-    
-    if(fgen2(x0)<0):
-        for i in range(0,4000):
-            xx=x0+0.02*i
-            
-            
-            if (fgen2(x0)*fgen2(xx) < 0) :
-                sol=opt.root(fgen2,xx)
-            
-                if sol.success:
-                    xsc=sol.x[0]
-                else:
-                    xsc=xx                
-                    break
-                x0=xx
-        if (xsc==limit):
-              xsc=xx
+    xmax=80.0
+    if fgen2(limit) >= 0:
+        xsc=limit
+    elif fgen2(xmax) <= 0:
+        xsc=xmax
+    else:
+        xsc=opt.brentq(fgen2,limit,xmax,xtol=1e-9)
     return xsc 
 
 ScreenTot=np.vectorize(ScreenTot)            
@@ -282,7 +345,8 @@ ScreenTot=np.vectorize(ScreenTot)
            
 #Function for the cumulative screening           
 def dphiTot(r,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,
-            rhob,gam,rj,xsc = 1e-6, limit = 1e-6):
+            rhob,gam,rj,xsc = 1e-6, limit = 1e-6,
+            kalpha=1, rhog2=0.0, rg2=0.05, b1=1.0, b2=1.0):
     
     """
     Computes the value of the fifth force in Chameleon screening assuming 
@@ -333,9 +397,21 @@ def dphiTot(r,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,
     
     h2sc= spec.hyp2f1(3-gam,3-gam,4-gam,-xsc/rs)
     
+    #gas: integral of rho*r**2 (mass/4pi), with a constant for kalpha=1
+    if kalpha == 2:
+        gsc = -gas_mass(xsc,rhog,rg,2,rhog2,rg2,b1,b2)/(4*np.pi)
+        ggr = gas_mass(r,rhog,rg,2,rhog2,rg2,b1,b2)/(4*np.pi)
+        gz = 0.0
+    else:
+        gsc = rg**3 *rhog *(xsc/np.sqrt(xsc**2 + rg**2) + 
+                            np.log(-xsc + np.sqrt(xsc**2 + rg**2)))
+        ggr = rg**3 *rhog * (-(r/np.sqrt(r**2 + rg**2) ) - 
+                             np.log(-r + np.sqrt(r**2 + rg**2)))
+        gz = rg**3 *rhog * np.log(rg**2)
+    
     Ctot = Facda * ((rj**4 *rhob)/(
     xsc + rj) + ( xsc**3 * (xsc/rs)**(-gam) *rhos * h2sc)/(-3 + gam) + 
-    rg**3 *rhog *(xsc/np.sqrt(xsc**2 + rg**2) + np.log(-xsc + np.sqrt(xsc**2 + rg**2))) - 
+    gsc - 
     rstar**3 *rhostar * (rstar/(xsc + rstar) + np.log(xsc + rstar)))
     
 
@@ -345,18 +421,18 @@ def dphiTot(r,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,
         else:
             out= Ctot + Facda* (( r**(3 - gam) * (1 + r/rs)**(-gam) * (r + 
     rs)**gam * rhos* h2x)/( (3 - gam)) + (-((rj**4 *rhob)/(r + rj)) + 
-    rg**3 *rhog * (-(r/np.sqrt(r**2 + rg**2) ) - np.log(-r + np.sqrt(r**2 + rg**2))) +
+    ggr +
     rstar**3 *rhostar * (rstar/(r + rstar) + np.log(r + rstar) )) ) 
                     
             
     else:
 
-        Ctot= Facda*( (2 *rj**3 *rhob + rg**3 *rhog * np.log(rg**2) - 
+        Ctot= Facda*( (2 *rj**3 *rhob + gz - 
    2* rstar**3 * rhostar *(1 + np.log(rstar) )))/(2)
         
         out= Facda* (( r**(3 - gam) * (1 + r/rs)**(-gam) * (r + 
 rs)**gam * rhos* h2x)/( (3 - gam)) + ( (-((rj**4 *rhob)/(r + rj)) + 
-rg**3 *rhog * (-(r/np.sqrt(r**2 + rg**2) ) - np.log(-r + np.sqrt(r**2 + rg**2))) +
+ggr +
 rstar**3 *rhostar * (rstar/(r + rstar) + np.log(r + rstar) ))) ) +Ctot
            
         
@@ -421,7 +497,8 @@ def M_tot(x,r200, rs, gamma, xml, xmstar, rjaf, H0, z, Om, Ol, rsgas = 0.16, rho
     
 
 def Mtot(r,Q,phinf,r200,rs,rhostar,rstar,rhog,rg,rhob,gam,rj,xsc = 1e-6,
-        z = 0, H0 = 70,  Om = 0.3, Ol = 0.7):
+        z = 0, H0 = 70,  Om = 0.3, Ol = 0.7,
+        kalpha=1, rhog2=0.0, rg2=0.05, b1=1.0, b2=1.0):
     """
     
     Mass profile in Chameleon gravity of a  
@@ -479,20 +556,19 @@ def Mtot(r,Q,phinf,r200,rs,rhostar,rstar,rhog,rg,rhob,gam,rj,xsc = 1e-6,
     
     
     xdm = r/rs
-    xg = r/rg
     xstar = r/rstar
     xj = r/rj
     h2x= spec.hyp2f1(3-gam,3-gam,4-gam,-r/rs)
     
-    mass = 4* np.pi * r**3 * (rhob/(xj**2 + xj**3) - rhog/(
-   xg**2 * np.sqrt(1 + xg**2))  - rhostar/(
-   xstar**2 * (1 + xstar)) + (rhog *np.arcsinh(xg))/
-   xg**3 + ((xdm)**(
+    mass = 4* np.pi * r**3 * (rhob/(xj**2 + xj**3) - rhostar/(
+   xstar**2 * (1 + xstar)) + ((xdm)**(
     3 - gam) * rhos *  h2x)/(
    xdm**3 * (3 - gam)) + (rhostar * np.log ( 1 + xstar) )/xstar**3)
+    mass = mass + gas_mass(r,rhog,rg,kalpha,rhog2,rg2,b1,b2)
     if (Q!=0 and phinf!=0):  
          dphidr=  dphiTot(r,Q,phinf,rhos,rs,rhostar,rstar,rhog,rg,
-                          rhob,gam,rj,xsc = xsc)
+                          rhob,gam,rj,xsc = xsc,
+                          kalpha=kalpha, rhog2=rhog2, rg2=rg2, b1=b1, b2=b2)
     else:
          dphidr=0.0
     return mass+dphidr    
@@ -1893,7 +1969,8 @@ sigmaLOS_BCG = np.vectorize(sigmaLOS_BCG)
 
 
 def M_RG(x, eps, ldens, Q, xml, xmstar, rjaf, 
-         rhogas, rhostar, rsgas, rstar, kalpha = 0 ):
+         rhogas, rhostar, rsgas, rstar, kalpha = 0,
+         rhog2=0.0, rg2=0.05, b1=1.0, b2=1.0):
     """
     Function computing the effective mass in refracted gravity
     baryonic (gas+stellar) component is modeled as a beta profile with rho0gas and 
@@ -1931,18 +2008,12 @@ def M_RG(x, eps, ldens, Q, xml, xmstar, rjaf,
     #gas and galaxies: beta profile
     #rho0gas= 60.80e13   # MACS 1206 89.08e13   
     
-    xg = x/rsgas
-    if (kalpha==1):
-        #New: Gas (this is a beta profile with beta = 1)
-        fbb1 = (-1.0/(xg**2*np.sqrt(1+xg**2))+ (np.arcsinh(xg))/xg**3)                  
-    else:
-        #profile with beta = 2/3 
-        fbb1 = rsgas**2 * (x - rsgas*np.arctan(xg)) / x**3
+    xmgas = gas_mass(x,rhogas,rsgas,kalpha,rhog2,rg2,b1,b2)
      
     xstar = x/rstar
     fbb2 = (-1.0/(xstar**2*(1+xstar))+(np.log(1+xstar))/xstar**3)
        
-    xmbar = 4*np.pi*x**3*(rhostar*fbb2 + rhogas*fbb1) 
+    xmbar = 4*np.pi*x**3*rhostar*fbb2 + xmgas
     
     
     dmtot=xmstar*xml*x/rjaf/(1.+x/rjaf)+ xmbar
@@ -1953,10 +2024,7 @@ def M_RG(x, eps, ldens, Q, xml, xmstar, rjaf,
     rhobcg=xmstar*xml/(4.0*np.pi*rjaf)/((rbc)**2*(1.0+rbc)**2)
     #density baryons
     #NEW! Density gas and galaxies:
-    if (kalpha == 1):
-        rhogass = rhogas/(1.0 +(x/rsgas)**2)**(3.0/2)
-    else:
-        rhogass = rhogas/(1.0 +(x/rsgas)**2)
+    rhogass = gas_dens(x,rhogas,rsgas,kalpha,rhog2,rg2,b1,b2)
 
     rhogals = rhostar/( x/rstar * (1.00 + x/rstar)**2)
     
@@ -2095,6 +2163,8 @@ def betaf(r,rbetac,betaiic,anis,beta0=0):
        bec0=beta0 #1.-1./(beta0*beta0)
        return bec0 + (bec - bec0)*(r/(r + rbetac) + \
                 (r**2/rbetac**2)*np.exp(-(r/rbetac)**2)) #BP
+   elif anis==9:
+       return r**1.5/(r**1.5+rbetac**1.5) #WJ
    else:
        return 0
    

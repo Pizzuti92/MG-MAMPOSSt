@@ -8,7 +8,7 @@ nrc = 1     ! number of steps for rc fit, scale radius of N(R)
                             !   [if = -1 forces LfM, c_nu=c]
                             !   [if = -2 fit N(R) outside MAMPOSSt]
 
-nrs =  1    ! number of steps for rs fit, scale radius of M(r)
+nrs =  1   ! number of steps for rs fit, scale radius of M(r)
                             !   [if = 0 takes guess value]
                             !   [if = -1 forces MfL, c=c_nu]
                             !   [if = -2 forces LCDM, c=c(M)]
@@ -48,7 +48,7 @@ A1g = 0.10  ! first MG parameter initial guess
 
 A2g = -0.2 ! second MG parameter initial guess
 
-A3g = 0.10  ! third MG parameter initial guess
+A3g = 0.10  ! third MG parameter initial guess (gamma for gNFW, mgNFW_GC, mTotal_GC, gNFW_CDE)
 
 beta2g = 1.0 ! Second Anisotropy parameter initial guess beta0 for
              ! gOM and gT models
@@ -107,7 +107,7 @@ M(r) = Galileon_VS
              ! mNFW_GC= mod_NFW general chameleon (includes Hernquist for eim=3)/
              ! mBur_GC= mod_Burkert general chameleon/
 	         ! mTotal_GC = multi-component mass profile in general chameleon/
-             ! gNFW_GC = generalized NFW in general chameleon (fixed exponent eim)/
+             ! mgNFW_GC = generalized NFW in general chameleon (inner slope gamma = A3)/
              ! gNFW = generalized NFW/
              ! RG = Refracted Gravity/
              ! gNFW_CDE = Clustering Dark Energy
@@ -129,7 +129,7 @@ FreeBeta = 0 !rbeta free parameter for gT, gOM and BP
 
 rcut= 1.0    ! PIEMD model rcut in Mpc (only used if M(r)=PIEMD)
 
-eim=  2      ! Exponent of the Einasto profile
+eim=  2      ! Exponent of the Einasto profile. For mNFW_GC: rho~1/[x(1+x)^eim], eim>=2 (2=NFW, 3=Hernquist). Not used in mgNFW_GC
 
 FASTMODE= 0  ! Run MG-MAMPOSSt in fast mode interpolating over data points
 
@@ -140,7 +140,7 @@ BCG = 0      !Do you want to consider the BCG?
 
 BCG_Data = 0 !Do you want to consider VDP data from the BCG as external file?
 
-Baryons = 0  !Do you want to include gas/galaxies separately?
+Baryons = 1  !Do you want to include gas/galaxies separately?
 
 ********* Baryons parameters values ***********************************
 
@@ -160,21 +160,37 @@ srhostar = 0.0   !sigma of the rhostar galaxies
 
 srstar = 0.0     !sigma of the scale radius of galaxies (Mpc)
 
-kbeta = 0       !for beta =1 or beta = 2/3 in the beta model of the gas
+kbeta = 2       ! gas profile: 0 = beta-model with beta=2/3, 1 = beta-model with beta=1,
+                ! 2 = double beta-model (Xue & Wu 2000):
+                ! rho^2 = rho0gas^2*(1+(r/rsgas)^2)^(-3*betagas1) + rho0gas2^2*(1+(r/rsgas2)^2)^(-3*betagas2)
+
+********* Second component of the gas (only for kbeta = 2) ************
+
+rho0gas2 = 30.0   !central density of the second component (units of 10^13 M_sun/Mpc^3)
+
+rsgas2 = 0.3     !scale radius of the second component (Mpc)
+
+srhoga2 = 1.0     !sigma of rho0gas2
+
+srsga2 = 0.05      !sigma of rsgas2 (Mpc)
+
+betagas1 = 1.0    !beta of the first component (rho0gas, rsgas), fixed
+
+betagas2 = 1.0    !beta of the second component, fixed
 ************************************************************************
 ********* parameter limits *********************************************
 
 r2low= 0.10  !r200 lower bound (log10M200 for LogMCPrior = 1)
 
-r2up= 5.0   !r200 upper bound (log10c200 for LogMCPrior = 1)
+r2up= 5.0   !r200 upper bound (log10M200 for LogMCPrior = 1)
 
 rclow= 0.58  !rc lower bound
 
 rcup= 0.85 !rc upper bound
 
-rslow= 0.01  !rs lower bound
+rslow= 0.01  !rs lower bound (log10c200 for LogMCPrior = 1)
 
-rsup= 5.0   !rs upper bound
+rsup= 5.0   !rs upper bound (log10c200 for LogMCPrior = 1)
 
 blow= 0.5    !beta lower bound
 
@@ -188,7 +204,7 @@ A2low= -3.0005  !second MG parameter lower bound
 
 A2up= 3.0   !second MG parameter upper bound 
 
-A3low = -3.0 !third MG parameter lower bound 
+A3low = -0.1 !third MG parameter lower bound 
 
 A3up = 1.8   !third MG parameter upper bound
 
@@ -213,7 +229,7 @@ xmaup= 5.0   !M/L upper bounds
  
 nmcmc = 1  !grid exploration (0) or MCMC Metropolis-Hastings algorithm (1)?
 
-Nsample = 110000 !Number of points in the MCMC run sampling
+Nsample = 110000 !Number of ACCEPTED points in the MCMC (each one is saved once, with its multiplicity)
 
 GaussianPrior = 0  !kind of prior Flat/Gaussian 0/1
 
@@ -221,7 +237,9 @@ FlatPriorBeta = 1 !Keep flat priors in beta? Y/N = 1/0
 
 FlatPriorBeta0 = 1 !Keep flat priors in beta0? Y/N = 1/0
 
-LogMCPrior = 0  !Use flat log prior in c200 and M200?
+LogMCPrior = 0  !Limits given in log10(M200) [r2low,r2up] and log10(c200) [rslow,rsup]?
+
+LogScalePrior = 1  !Flat prior in log(r200), log(rs) (1) or in r200, rs (0)
 #*************** LENSING PARAMETERS ************************************
 
 nlens = 0  !Forecasts with additional (lensing) information for rs and r200
@@ -244,6 +262,13 @@ delta3 = 0.78
 
 ************************************************************************
 lensing_file = 0 !add lensing chains from file
+
+!Meaning of the columns of the lensing file. If it is not given (default):
+!   r200 rs -logP             (r200 rs gamma -logP for gNFW, mTotal_GC; r200 rs A1 A2 -logP for mNFW_BH)
+!Names: r200 logM200 rs logrs gamma A1 A2 xmstar logxmstar rjaffe rhogas rsgas rhostar rstar
+!       rhogas2 rsgas2 -logP logP skip
+!Example for gNFW + BCG + baryons (uncomment by removing the !):
+!lensing_columns = logM200 logrs gamma xmstar rjaffe rhogas rsgas rhostar rstar
 
 nLogP = 1 !Explore phi NOT in log (1/0) for general chameleon
 

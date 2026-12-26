@@ -53,7 +53,10 @@ function J4SAVE (IWHICH, IVALUE, ISET)
   LOGICAL ISET
   INTEGER IPARAM(9)
   SAVE IPARAM
-  DATA IPARAM(1),IPARAM(2),IPARAM(3),IPARAM(4)/0,2,0,10/
+! MG-MAMPOSSt: the error control flag (2nd value) is -1 instead of 2, so that
+! an integral less accurate than requested gives a warning (at most 10 times)
+! instead of stopping the program in the middle of a run
+  DATA IPARAM(1),IPARAM(2),IPARAM(3),IPARAM(4)/0,-1,0,10/
   DATA IPARAM(5)/1/
   DATA IPARAM(6),IPARAM(7),IPARAM(8),IPARAM(9)/0,0,0,0/
 !***FIRST EXECUTABLE STATEMENT  J4SAVE

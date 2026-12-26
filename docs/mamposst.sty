@@ -1,0 +1,119 @@
+% Style of the PDF version of the API documentation (LATEX_EXTRA_STYLESHEET in docs/Doxyfile)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{mamposst}[2026/12/26 MG-MAMPOSSt API documentation]
+\RequirePackage{mathpazo}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{titlesec}
+\RequirePackage{multicol}
+\RequirePackage{environ}
+
+\definecolor{mmBlue}{HTML}{1B3A5C}
+\definecolor{mmAccent}{HTML}{B4552D}
+\definecolor{mmLink}{HTML}{23629F}
+\definecolor{mmGray}{HTML}{6B7280}
+\definecolor{mmRule}{HTML}{D5DAE1}
+\definecolor{mmCode}{HTML}{F5F6F8}
+\definecolor{mmSig}{HTML}{EAF0F7}
+
+% ---- routines: called by the files processed by docs/build.sh
+\newcommand{\routine}[2]{\ensurespace{9\baselineskip}\section{\texorpdfstring{#1}{#2}}}
+\newcommand{\routinesstart}{\clearpage}
+\newcommand{\signature}[1]{\par\begin{tcolorbox}[enhanced,colback=mmSig,colframe=mmSig,boxrule=0pt,arc=2pt,
+  left=8pt,right=6pt,top=4pt,bottom=4pt,before skip=2pt,after skip=7pt]\small\ttfamily\raggedright\color{mmBlue}#1\end{tcolorbox}}
+
+% ---- cover, instead of the default title page
+\newcommand{\mmcover}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[mmBlue] (current page.north west) rectangle ([yshift=-15.2cm]current page.north east);
+    % projected phase space: lines at constant velocity amplitude, decreasing with radius
+    \begin{scope}[shift={([yshift=-10.9cm]current page.north west)}]
+      \clip (0,-4.3) rectangle (21,4.3);
+      \foreach \a/\o in {3.6/.16,3.0/.22,2.4/.30,1.8/.40,1.2/.52,.6/.66}{
+        \draw[white,opacity=\o,line width=.7pt,domain=0:21,samples=120,smooth] plot (\x,{\a/sqrt(1+.12*\x)});
+        \draw[white,opacity=\o,line width=.7pt,domain=0:21,samples=120,smooth] plot (\x,{-\a/sqrt(1+.12*\x)});}
+      \draw[mmAccent!80!white,line width=1.1pt] (0,0)--(21,0);
+    \end{scope}
+    \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{38}{44}\selectfont]
+      at ([xshift=2.5cm,yshift=-3.4cm]current page.north west) {MG-MAMPOSSt};
+    \node[anchor=north west,text=white!85!mmBlue,font=\sffamily\fontsize{17}{22}\selectfont]
+      at ([xshift=2.6cm,yshift=-5.2cm]current page.north west) {API documentation};
+    \node[anchor=north west,text=mmBlue,font=\sffamily\fontsize{12}{18}\selectfont,align=left]
+      at ([xshift=2.6cm,yshift=-16.8cm]current page.north west)
+      {Functions and subroutines of \texttt{MAM.f}\\[2pt]
+       \color{mmGray}Kinematics of galaxy clusters in General Relativity and modified gravity};
+    \node[anchor=south west,text=mmGray,font=\sffamily\small,align=left]
+      at ([xshift=2.6cm,yshift=2.4cm]current page.south west)
+      {Version 2.0\\\url{https://github.com/Pizzuti92/MG-MAMPOSSt}};
+  \end{tikzpicture}}
+
+% ---- environments used by Doxygen, activated at the beginning of the document
+\newenvironment{mmDoxyParamCaption}{\renewcommand{\item}[2][]{{\color{mmGray}##1} ##2\allowbreak}}{}
+\newenvironment{mmDoxyDesc}[1]{\par\addvspace{5pt}%
+    {\sffamily\small\bfseries\color{mmAccent}#1}\par\nobreak\vspace{1pt}%
+    \begingroup\let\item\relax}{\par\endgroup}
+\newenvironment{mmDoxyCode}[1]{%
+    \tcolorbox[breakable,enhanced,colback=mmCode,colframe=mmCode,boxrule=0pt,arc=2pt,
+      borderline west={2pt}{0pt}{mmLink},left=8pt,right=4pt,top=3pt,bottom=3pt,before skip=5pt,after skip=7pt]%
+    \mmorigCode{#1}\footnotesize}{\mmorigendCode\endtcolorbox}
+\newenvironment{mmDoxyParams}[2][]{\tabulinesep=.8mm\par\small
+    \begin{longtabu*} to \linewidth [l]{X[-1,l]X[-1,l]X[3,l]}%
+    \multicolumn{3}{l}{\hspace{-6pt}\sffamily\small\bfseries\color{mmAccent}#2}\\[1pt]\hline\endfirsthead
+    \multicolumn{3}{l}{\hspace{-6pt}\sffamily\small\bfseries\color{mmAccent}#2}\\[1pt]\hline\endhead}{%
+    \end{longtabu*}}
+\newenvironment{mmDoxyCompactItemize}{\begin{list}{}{\leftmargin0pt\itemsep5pt\parsep0pt\topsep4pt\raggedright}}{\end{list}}
+\newenvironment{mmDoxyCompactList}{\begin{list}{}{\leftmargin14pt\rightmargin0pt\parsep0pt\itemsep0pt\topsep1pt\partopsep0pt}\color{black!75}}{\end{list}}
+
+\AtBeginDocument{%
+  \renewcommand{\familydefault}{\rmdefault}\normalfont
+  \renewcommand{\ttdefault}{lmtt}%
+  \hypersetup{linkcolor=mmLink,urlcolor=mmLink,citecolor=mmLink}%
+  \linespread{1.06}\selectfont
+  \renewcommand{\doxynormalparskip}{\setlength{\parskip}{1.1ex plus .5ex minus .2ex}}\doxynormalparskip
+  \RenewEnviron{titlepage}{\thispagestyle{empty}\null\mmcover\clearpage}%
+  % contents on two columns
+  \renewcommand{\tableofcontents}{%
+    \chapter*{Contents}\markboth{Contents}{Contents}%
+    \begingroup\footnotesize\linespread{.94}\selectfont\setlength{\parskip}{0pt}\setlength{\columnsep}{1cm}%
+    \begin{multicols}{2}\makeatletter\@starttoc{toc}\makeatother\end{multicols}\endgroup}%
+  \setcounter{tocdepth}{1}\setcounter{secnumdepth}{1}%
+  \setlength{\cftsecindent}{0pt}\setlength{\cftbeforechapskip}{5pt}%
+  \renewcommand{\cftchapfont}{\sffamily\bfseries\color{mmBlue}}%
+  \renewcommand{\cftchappagefont}{\sffamily\bfseries\color{mmBlue}}%
+  \renewcommand{\cftsecfont}{\ttfamily}\renewcommand{\cftsecpagefont}{\normalfont}%
+  % headings
+  \titleformat{\chapter}[display]{\sffamily\color{mmBlue}}
+    {\normalsize\bfseries\color{mmAccent}\ifnum\value{chapter}>0 \MakeUppercase{\chaptertitlename}~\thechapter\fi}{4pt}
+    {\fontsize{25}{30}\selectfont\bfseries}[\vspace{4pt}{\color{mmRule}\titlerule[1pt]}]%
+  \titlespacing*{\chapter}{0pt}{-10pt}{16pt}%
+  \titleformat{\section}{\sffamily\Large\bfseries\color{mmBlue}}{\color{mmAccent}\normalsize\thesection}{8pt}{}%
+  \titlespacing*{\section}{0pt}{26pt plus 6pt minus 4pt}{6pt}%
+  \titleformat{\subsection}{\sffamily\large\bfseries\color{mmBlue}}{}{0pt}{}%
+  \titleformat{\subsubsection}{\sffamily\large\bfseries\color{mmBlue}}{}{0pt}{}%
+  % running heads
+  \fancypagestyle{fancyplain}{\fancyhf{}%
+    \fancyhead[R]{\sffamily\small\bfseries\color{mmBlue}\thepage}%
+    \fancyhead[L]{\sffamily\small\color{mmGray}\nouppercase{\leftmark}}%
+    \renewcommand{\headrulewidth}{.4pt}\renewcommand{\footrulewidth}{0pt}}%
+  \fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\sffamily\small\bfseries\color{mmBlue}\thepage}%
+    \renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}}%
+  \renewcommand{\headrule}{{\color{mmRule}\hrule height .4pt}}%
+  \pagestyle{fancyplain}%
+  % signature of the routines, on one line
+  \let\DoxyParamCaption\mmDoxyParamCaption\expandafter\let\csname endDoxyParamCaption\expandafter\endcsname\csname endmmDoxyParamCaption\endcsname%
+  % labels of the paragraphs (Returns, Note, Example, Author)
+  \let\DoxyDesc\mmDoxyDesc\expandafter\let\csname endDoxyDesc\expandafter\endcsname\csname endmmDoxyDesc\endcsname%
+  % code
+  \definecolor{comment}{HTML}{6B7280}\definecolor{keyword}{HTML}{23629F}%
+  \definecolor{keywordflow}{HTML}{B4552D}\definecolor{keywordtype}{HTML}{23629F}%
+  \definecolor{stringliteral}{HTML}{3E7B4F}%
+  \let\mmorigCode\DoxyCode\let\mmorigendCode\endDoxyCode
+  \let\DoxyCode\mmDoxyCode\expandafter\let\csname endDoxyCode\expandafter\endcsname\csname endmmDoxyCode\endcsname%
+  % tables of the parameters: horizontal rules only
+  \renewcommand{\tableheadbgcolor}{mmSig}%
+  \arrayrulecolor{mmRule}\taburulecolor{mmRule}\setlength{\LTpre}{6pt}\setlength{\LTpost}{3pt}%
+  \let\DoxyParams\mmDoxyParams\expandafter\let\csname endDoxyParams\expandafter\endcsname\csname endmmDoxyParams\endcsname%
+  % summary of the routines of each group
+  \let\DoxyCompactItemize\mmDoxyCompactItemize\expandafter\let\csname endDoxyCompactItemize\expandafter\endcsname\csname endmmDoxyCompactItemize\endcsname%
+  \let\DoxyCompactList\mmDoxyCompactList\expandafter\let\csname endDoxyCompactList\expandafter\endcsname\csname endmmDoxyCompactList\endcsname%
+}
+\endinput

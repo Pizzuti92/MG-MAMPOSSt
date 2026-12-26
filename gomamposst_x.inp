@@ -7,7 +7,7 @@ Output/NRfit.dat
 Output/Test_COMA_VSGal.dat
 Output/svbin.dat
 Output/svfit.dat
-data/vel_bgc.dat
+data/vel_bcg.dat
 lensing/macsj1931_Her.dat
 Output/GasGal_mass.txt
 
