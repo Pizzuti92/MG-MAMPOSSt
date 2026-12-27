@@ -161,7 +161,7 @@ nrc = -1   → Light Follows Mass (r_c = r_s)
 nrc = -2   → Fit N(R) first, then fix in MG-MAMPOSSt
 
 nrs = -1   → Mass Follows Light (r_s = r_c)
-nrs = -2   → LCDM concentration relation (e.g. Macciò+2008)
+nrs = -2   → LCDM concentration relation (Macciò+2008), c200 = r200/r_{-2}; also r_c = 2 r_{-2}
 ```
 
 ---
@@ -435,12 +435,44 @@ Used when parameter limits are enabled in the run options.
 |------------|----------|
 | `nmcmc` | 0 = grid, 1 = MCMC |
 | `Nsample` | Number of accepted MCMC points. Each point is written once, together with the number of steps spent by the chain on it (column `multiplicity`), which **must** be used as weight in the marginalization (`plot.py` does it) |
-| `GaussianPrior` | 0 flat prior, 1 Gaussian prior |
-| `FlatPriorBeta` | Keep flat prior for β |
-| `FlatPriorBeta0` | Keep flat prior for β₀ |
-| `LogMCPrior` | Priors (flat or Gaussian) are in log10(M200) and log10(c200) |
-| `LogScalePrior` | Flat priors in log(r200), log(rs) (1, default) or in r200, rs (0) |   
+| `GaussianPrior` | 0 flat priors, 1 Gaussian priors, or list of the parameters with Gaussian prior (see below) |
+| `FlatPriorBeta` | With `GaussianPrior=1`, keep the flat prior for β |
+| `FlatPriorBeta0` | With `GaussianPrior=1`, keep the flat prior for β₀ (`beta2`) |
+| `LogMCPrior` | Priors (flat or Gaussian) are in log10(M200) and log10(c200), with $c_{200}=r_{200}/r_{-2}$ (see below) |
+| `LogScalePrior` | Flat priors in log(r200), log(rs) (1, default) or in r200, rs (0) |
 ---
+
+**Priors of each parameter**: by default the priors are flat in the logarithm of the parameter, between its limits. Gaussian priors can be chosen for some of the parameters only:
+
+```
+GaussianPrior = rnu rs
+```
+
+All the others keep the flat prior. The names, separated by blanks or commas, are
+
+```
+r200 rc (or rnu) rs beta beta2 rbeta rjaffe xmstar A1 A2 A3 (or gamma)
+```
+
+- The Gaussian is in the parameter itself (for Galileon_VS, and for `A2` of RG and gNFW_CDE, the parameter is already a log10). Its mean and sigma are given by the limits: mean = (low+up)/2, sigma = (up-low)/2. For example, `rclow = 0.4`, `rcup = 0.6` is $r_c = 0.5 \pm 0.1$. The limits of these parameters are not boundaries: the chain, and the initial value, can be outside.
+- `GaussianPrior = 0` (default): no Gaussian prior. `GaussianPrior = 1`: Gaussian priors for all the free parameters, but `beta` if `FlatPriorBeta=1`, `beta2` if `FlatPriorBeta0=1`. These two options are not used with a list.
+- Flat priors of `A1`, `A2`, `A3`: they are flat in the variable natural for each model. For the chameleon models it is $1-e^{-0.1 A_1}$ ($\log A_1$ if `nLogP=0`) and $A_2/(1+A_2)$; for the BS model $\log A_2$, $\log A_3$; otherwise the parameter itself, such as $\gamma$ of the gNFW or the log10 of Galileon_VS.
+- With `LogMCPrior=1` the priors of r200 and rs, flat or Gaussian, are in log10(M200) and log10(c200).
+- The kind of prior of each free parameter is written on the screen at the beginning of the MCMC.
+- The column -log(P) of the output file is -ln(L), minus the log of the Gaussian priors, if any. Flat priors are not included.
+
+**Definition of the concentration**: everywhere in the code (`LogMCPrior`, `nrs=-2`, lensing file, output on the screen) $c_{200}=r_{200}/r_{-2}$, where $r_{-2}$ is the radius at which the logarithmic slope of the density is -2:
+
+| `M(r)` | $r_{-2}$ |
+|:-------|:---------|
+| gNFW, mgNFW_GC, mTotal_GC, gNFW_CDE | $(2-\gamma)\,r_s$ |
+| NFW, mNFW_BH, Galileon_VS, Eis, mEin_GC | $r_s$ |
+| mNFW_GC | $r_s/(b-1)$, with $b$ = `eim` |
+| Her | $r_s/2$ |
+| Bur, mBur_GC | $1.521\,r_s$ |
+| mIso_GC | $\sqrt{2}\,r_s$ |
+
+For PIEMD, SoftIS, RG and BS $r_s$ is used in place of $r_{-2}$. With `nrs=-2`, $r_s$ is obtained from the $r_{-2}$ of the c(M) relation: for example $r_s=r_{200}/[(2-\gamma)\,c_{200}]$ for the gNFW.
 
 # 6. Lensing Options (optional)
 
@@ -455,7 +487,7 @@ Used when parameter limits are enabled in the run options.
 If `lensing_columns` is not given, the columns are `r200 rs -logP`, `r200 rs gamma -logP` for `gNFW` and `mTotal_GC`, `r200 rs A1 A2 -logP` for `mNFW_BH`. The available names are
 
 ```
-r200 logM200 rs logrs c200 logc200 c_2 logc_2 gamma A1 A2 xmstar logxmstar -logP logP skip
+r200 logM200 rs logrs c200 logc200 gamma A1 A2 xmstar logxmstar -logP logP skip
 rjaffe rhogas rsgas rhostar rstar rhogas2 rsgas2
 ```
 
@@ -471,7 +503,7 @@ or
 lensing_columns = logM200 logc200 gamma xmstar rjaffe rhogas rsgas rhostar rstar
 ```
 
-- The scale radius can be given as `rs`, or by the concentration (only one of them): `c200` is $r_{200}/r_s$, `c_2` is $r_{200}/r_{-2}$, where $r_{-2}=(2-\gamma)\,r_s$ for the gNFW. They are equal for $\gamma=1$ only.
+- The scale radius can be given as `rs`, or by the concentration `c200` (only one of them), defined as $r_{200}/r_{-2}$ (see the table above). It cannot be used for PIEMD, SoftIS, RG and BS. The gNFW models require the column `gamma`.
 - $M_{200}$ is the one of the profile `M(r)`: BCG and baryons are added to it.
 - The parameters in the second line are considered as **fixed**: they must have the same value in all the file, and they are only compared with those of the kinematics (`rjafg`, `rho0gas`, ...), with a warning if they are different.
 - The limits on r200 and rs are not applied to the points of the file, those on gamma and M/L are.

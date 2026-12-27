@@ -20,3 +20,6 @@
 c     second component of the gas (kalpha=2)
        common /gas2/rho0gas2,rsgas2,srhoga2,srsga2,rhog2,rsga2,
      &     betag1,betag2
+c     kind of prior: 2 Gaussian, -1 flat in the variable of the random
+c     walk, 0 flat in the parameter. kgall=1 if they are all Gaussian
+       common /pritype/pjac,kprt(11),kgall

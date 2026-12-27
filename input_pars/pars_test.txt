@@ -11,7 +11,7 @@ nrc = 1     ! number of steps for rc fit, scale radius of N(R)
 nrs =  1    ! number of steps for rs fit, scale radius of M(r)
                             !   [if = 0 takes guess value]
                             !   [if = -1 forces MfL, c=c_nu]
-                            !   [if = -2 forces LCDM, c=c(M)]
+                            !   [if = -2 forces LCDM, c=c(M), c=r200/r_{-2}]
 
 nbeta = 1   ! number of steps for anisotropy parameter
                             !   [if = -1 forces a_ML=r_s]
@@ -188,9 +188,9 @@ rclow= 0.58  !rc lower bound
 
 rcup= 0.85 !rc upper bound
 
-rslow= 0.01  !rs lower bound (log10c200 for LogMCPrior = 1)
+rslow= 0.01  !rs lower bound (log10c200, c200=r200/r_{-2}, for LogMCPrior = 1)
 
-rsup= 5.0   !rs upper bound (log10c200 for LogMCPrior = 1)
+rsup= 5.0   !rs upper bound (log10c200, c200=r200/r_{-2}, for LogMCPrior = 1)
 
 blow= 0.5    !beta lower bound
 
@@ -231,15 +231,21 @@ nmcmc = 1  !grid exploration (0) or MCMC Metropolis-Hastings algorithm (1)?
 
 Nsample = 110000 !Number of ACCEPTED points in the MCMC (each one is saved once, with its multiplicity)
 
-GaussianPrior = 0  !kind of prior Flat/Gaussian 0/1
+!Priors are flat in the log, but for the parameters with Gaussian prior given here:
+!0 none, 1 all, or a list of names among
+!r200 rc (or rnu) rs beta beta2 rbeta rjaffe xmstar A1 A2 A3 (or gamma)
+!Gaussian prior: mean = (low+up)/2, sigma = (up-low)/2, from the parameter limits
+!Example: GaussianPrior = rnu rs
+GaussianPrior = 0
 
-FlatPriorBeta = 1 !Keep flat priors in beta? Y/N = 1/0
+FlatPriorBeta = 1 !If GaussianPrior = 1: keep the flat prior for beta? Y/N = 1/0
 
-FlatPriorBeta0 = 1 !Keep flat priors in beta0? Y/N = 1/0
+FlatPriorBeta0 = 1 !If GaussianPrior = 1: keep the flat prior for beta2? Y/N = 1/0
 
 LogMCPrior = 0  !Limits given in log10(M200) [r2low,r2up] and log10(c200) [rslow,rsup]?
 
 LogScalePrior = 1  !Flat prior in log(r200), log(rs) (1) or in r200, rs (0)
+
 #*************** LENSING PARAMETERS ************************************
 
 nlens = 0  !Forecasts with additional (lensing) information for rs and r200
@@ -265,9 +271,9 @@ lensing_file = 0 !add lensing chains from file
 
 !Meaning of the columns of the lensing file. If it is not given (default):
 !   r200 rs -logP             (r200 rs gamma -logP for gNFW, mTotal_GC; r200 rs A1 A2 -logP for mNFW_BH)
-!Names: r200 logM200 rs logrs c200 logc200 c_2 logc_2 gamma A1 A2 xmstar logxmstar rjaffe rhogas rsgas rhostar rstar
+!Names: r200 logM200 rs logrs c200 logc200 gamma A1 A2 xmstar logxmstar rjaffe rhogas rsgas rhostar rstar
 !       rhogas2 rsgas2 -logP logP skip
-!c200=r200/rs, c_2=r200/r_{-2} with r_{-2}=(2-gamma)*rs for the gNFW
+!c200=r200/r_{-2}, where r_{-2}=(2-gamma)*rs for the gNFW
 !Examples for gNFW + BCG + baryons (uncomment one of them by removing the !):
 !lensing_columns = r200 rs gamma xmstar rjaffe rhogas rsgas rhostar rstar
 !lensing_columns = logM200 logc200 gamma xmstar rjaffe rhogas rsgas rhostar rstar

@@ -844,7 +844,7 @@ c     arbitrarily large values of the parameters
       call inrange(rbetanew,rbetalow,rbetaup,'rbeta')
       call inrange(rjafnew,rjalow,rjaup,'rjaffe')
       call inrange(xmsnew,xmalow,xmaup,'M/L')
-      call tieparams(r200new,rcnew,rsnew,cbnew)
+      call tieparams(r200new,rcnew,rsnew,cbnew,dA3new)
       !At the end of the optimization, if Y2 was a free parameter,
       !put it back to free
       if(kmp.eq.8.and.nhone.gt.0) ipar(6)=1
@@ -1020,7 +1020,7 @@ c     limits are in log10(M200), log10(c200): go back to the guess
 c     values if the best fit is outside
        h2z=h0**2*((1+za)**3*Omegam+Olam)
        dlogm2t=dlog10(h2z*100/grav*r200new**3)
-       dlogc2t=dlog10(r200new/rsnew)
+       dlogc2t=dlog10(r200new/rminus2(rsnew,dA3new))
        if (dlogm2t.gt.r2up.or.dlogm2t.lt.r2low.or.
      &     dlogc2t.gt.rsup.or.dlogc2t.lt.rslow) then
         write(*,*) 'Warning: best fit M200,c200 outside the prior range'
@@ -1139,7 +1139,7 @@ c****** defines temporary variables ************************************
         
 c     Starting point: tied parameters, likelihood, BCG, lensing and
 c     prior are evaluated exactly as for the points of the chain
-        call tieparams(r2t,rct,rsst,cbt)
+        call tieparams(r2t,rct,rsst,cbt,dA3t)
         r200=r2t
         rc=rct
         rs=rsst
@@ -1179,14 +1179,15 @@ c     prior are evaluated exactly as for the points of the chain
         else
          fmlb = fmlb - poini
         endif
+        call outjac(pjt)
         fml2 = fmlb
         dlpt = 0.0d0       !lensing of the current state (from file)
         plent = Nclust*plen !lensing of the current state (analytic)
         nsteps = 0
 c     the starting point is the best fit until a better one is found
         plenmingrid=plent+dlpt
-        fmlmingrid=fmlb-plent
-        cmin=fmlb
+        fmlmingrid=fmlb-plent+pjt
+        cmin=fmlb+pjt
         r200mingrid=r2t
         rcmingrid=rct
         rsmingrid=rsst
@@ -1216,6 +1217,7 @@ c     the starting point is the best fit until a better one is found
         
         
 c********************************************************************** 
+        call writepriors()
         write(*,*) 'MCMC: ', Nsample, ' accepted points requested'
         cdc=0 !Dhost model with Y1=Y2=y
 
@@ -1292,7 +1294,7 @@ c ==================================================
 
          endif 
 
-        call tieparams(r200n,rcn,rsn,cbn)
+        call tieparams(r200n,rcn,rsn,cbn,dA3n)
 
         if (noPrior.eq.1.and.ipriorGauss.ne.1) then
 c     AcceptAll: draw again the parameters which do not come from the
@@ -1301,7 +1303,7 @@ c     the likelihood, which then refers to the stored parameters
          call evalprior(r200n,rcn,rsn,cbn,tmassn,scrn,dA3n,cb0n,rben,
      &    rjan,xmsn,pout1)
          ntry=0
-         do while (pout1.ne.0.0.and.ntry.lt.10000)
+         do while (pout1.lt.-1.d29.and.ntry.lt.10000)
           ntry=ntry+1
           r200n=r2t
           rcn=rct
@@ -1317,7 +1319,7 @@ c     the likelihood, which then refers to the stored parameters
           call tranmod(r200n,rcn,rsn,cbn,
      &     tmassn,scrn,dA3n,cb0n,rben,rjan,xmsn,sigma,npar,nseed)
           call setlens(r200n,rsn,tmassn,scrn,dA3n,xmsn)
-          call tieparams(r200n,rcn,rsn,cbn)
+          call tieparams(r200n,rcn,rsn,cbn,dA3n)
           call evalprior(r200n,rcn,rsn,cbn,tmassn,scrn,dA3n,cb0n,
      &     rben,rjan,xmsn,pout1)
          enddo
@@ -1373,6 +1375,7 @@ c     rejected with no need of computing the (much slower) likelihood
         call evalprior(r200n,rcn,rsn,cbn,tmassn,scrn,dA3n,cb0n,rben,
      &    rjan,xmsn,pout1)
 
+        call outjac(pjn)
         if (pout1.lt.-1.d29) then
          eval=.false.
          fml2=1.d30
@@ -1421,7 +1424,8 @@ c     points are already sampled from it)
          !MCMC Metropolis-Hastings acceptance, the other is accepting
          !every point inside the prior (only with a lensing file)
          if (noPrior.eq.1.and.ipriorGauss.ne.1) then
-           eval=(pout1.eq.0.0)
+           eval=(pout1.gt.-1.d29)
+           fml2 = fml2 - pout1
          else
            fml2 = fml2 - pout1 + pbar
            call acceptance(-fmlb,(-fml2),eval,nseed)
@@ -1491,7 +1495,7 @@ c  the chain leaves the current point: store it. The -log(P) does NOT
 c  include the lensing, which is in the last column (only if nlens=1)
           if (fmlb.lt.1.d29) then
            call writestate(iu60,r2t,rct,rsst,cbt,tmt,scrt,dA3t,cb0t,
-     &       rbt,rjat,xmst,fmlb-plent,mult,plent+dlpt)
+     &       rbt,rjat,xmst,fmlb-plent+pjt,mult,plent+dlpt)
            if (kbary.eq.1) call writegas(iugas,rhgta,rsgnta,rhosta,
      &       rstnta,rhg2ta,rsg2ta)
           endif
@@ -1521,13 +1525,14 @@ c  trial accepted: update the temporary parameters *********************
           rsg2ta = rsg2n
           
           fmlb = fml2
+          pjt = pjn
 c******************* write on the file *********************************          
 
 c     best fit: kinematics + lensing, also when the latter is in a file
-          if (fml2+dlp.lt.cmin) then
-                  cmin=fml2+dlp
+          if (fml2+pjn+dlp.lt.cmin) then
+                  cmin=fml2+pjn+dlp
                   plenmingrid=plent+dlpt
-                  fmlmingrid=fml2-plent
+                  fmlmingrid=fml2-plent+pjn
                   r200mingrid=r2t
                   rsmingrid=rsst
                   rcmingrid=rct
@@ -1570,7 +1575,7 @@ c  trial rejected: one more step in the current point
 c     last point of the chain
        if (fmlb.lt.1.d29) then
         call writestate(iu60,r2t,rct,rsst,cbt,tmt,scrt,dA3t,cb0t,
-     &     rbt,rjat,xmst,fmlb-plent,mult,plent+dlpt)
+     &     rbt,rjat,xmst,fmlb-plent+pjt,mult,plent+dlpt)
         if (kbary.eq.1) call writegas(iugas,rhgta,rsgnta,rhosta,
      &     rstnta,rhg2ta,rsg2ta)
        endif
@@ -1782,12 +1787,12 @@ cc      cmean=(cduffy+cgao)/2.
        cmean=6.76*(rm200/1.e12)**(-0.098)
        v200=10.*hz*r200
        
-       rs=r200/cmean
+       rs=rscm(r200,dA3new)
        cbe=cbnew
        cbe0=cb0new
        xfv(1)=rs
        xfv(2)=cbe
-       rc = 2 * rs
+       rc=2.d0*r200/cmean
        tmass=tmassnew
        screen=scrnew
        dA3 = dA3new
@@ -2311,9 +2316,9 @@ c
 c
 c     concentration from c=c(M)
 c
-                  rs=r200/cmean
+                  rs=rscm(r200,dA3)
                   !Flagship: assumes a specific value for rc
-                  if (kfs2.eq.1) rc = 2 * rs
+                  if (kfs2.eq.1) rc=2.d0*r200/cmean
                   
                   write(*,*) 'with rc, rs: ', rc, rs
                   
@@ -2507,15 +2512,15 @@ c      write(*,*) 'time of execution: ', fine-astar
       
       f=fmlb
       if (nlonly.eq.0) then
-       write(*,292) r200,rc,r200/rc,rs,r200/rs,cbe,tmass,screen,dA3,
-     &  cbe0,rjaf,xmstar,f 
-       write(11,292) r200,rc,r200/rc,rs,r200/rs,cbe,tmass,screen,dA3,
-     &  cbe0,rjaf,xmstar,f      
+       write(*,292) r200,rc,r200/rc,rs,
+     &  r200/rminus2(rs,dA3),cbe,tmass,screen,dA3,cbe0,rjaf,xmstar,f 
+       write(11,292) r200,rc,r200/rc,rs,
+     &  r200/rminus2(rs,dA3),cbe,tmass,screen,dA3,cbe0,rjaf,xmstar,f      
       else
-       write(*,290) r200,rc,r200/rc,rs,r200/rs,cbe,tmass,screen,dA3,
-     &  cbe0,rjaf,xmstar,f  
-       write(11,290) r200,rc,r200/rc,rs,r200/rs,cbe,tmass,screen,dA3,
-     &  cbe0,rjaf,xmstar,f        
+       write(*,290) r200,rc,r200/rc,rs,
+     &  r200/rminus2(rs,dA3),cbe,tmass,screen,dA3,cbe0,rjaf,xmstar,f  
+       write(11,290) r200,rc,r200/rc,rs,
+     &  r200/rminus2(rs,dA3),cbe,tmass,screen,dA3,cbe0,rjaf,xmstar,f        
       endif
       if (nlens.eq.1) then
        write(*,'(a,f13.5)') '  -log(P) of lensing = ',plenmin
@@ -2629,7 +2634,7 @@ c***********************************************************************
 !> \ingroup MCMC
 !> @brief Apply the relations between parameters which are not
 !! independent: `nrs=-1` (rs=rc), `nrs=-2` (rs from the c(M)
-!! relation, and rc=2*rs if `kfs2=1`), `nbeta=-1` (scale radius of
+!! relation, see rscm(), and rc=2*r_-2 if `kfs2=1`), `nbeta=-1` (scale radius of
 !! the ML model equal to rs), `nrc=-1` (rc=rs, or the equivalent
 !! relation for mixed NFW/Hernquist profiles).
 !> @details The parameters are taken from the COMMON block
@@ -2638,10 +2643,10 @@ c***********************************************************************
 !> @param[in,out] rcx REAL*8, scale radius of N(R) [Mpc]
 !> @param[in,out] rsx REAL*8, scale radius of M(r) [Mpc]
 !> @param[in,out] cbx REAL*8, anisotropy parameter cbe
-      subroutine tieparams(r2x,rcx,rsx,cbx)
+!> @param[in] dAx REAL*8, third parameter A3 (gamma of the gNFW)
+      subroutine tieparams(r2x,rcx,rsx,cbx,dAx)
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
-      parameter (grav=4.302e-9)
       include 'paramsoptS.i'
 
 c     Mass follows light
@@ -2649,11 +2654,9 @@ c     Mass follows light
          rsx=rcx
       elseif (klcdm.eq.1) then
 c     concentration from c=c(M)
-         hz=h0*dsqrt(Omegam*(1.d0+za)**3+Olam)
-         rm200=100.d0*hz*hz/grav*r2x**3
-         rsx=r2x/(6.76d0*(rm200/1.d12)**(-0.098d0))
-c     Euclid mocks: Ha-line galaxies have rc = 2*rs
-         if (kfs2.eq.1) rcx=2.d0*rsx
+         rsx=rscm(r2x,dAx)
+c     Euclid mocks: Ha-line galaxies have rc = 2*r_-2 (2*rs for NFW)
+         if (kfs2.eq.1) rcx=2.d0*rminus2(rsx,dAx)
       endif
 c     a_ML forced = r_s
       if (kaml.eq.1) cbx=rsx
@@ -2744,10 +2747,9 @@ c***********************************************************************
 !! 0 skip, 1 r200, 2 logM200, 3 rs, 4 logrs, 5 gamma (or A3), 6 A1,
 !! 7 A2, 8 xmstar, 9 logxmstar, 10 rjaffe, 11 rhogas, 12 rsgas,
 !! 13 rhostar, 14 rstar, 15 rhogas2, 16 rsgas2, 17 -logP, 18 logP,
-!! 19 c200, 20 logc200, 21 c_2, 22 logc_2.
+!! 19 c200, 20 logc200 (21 c_2, 22 logc_2 are synonyms).
 !>
-!> The concentrations are converted in rs: \f$ c_{200}=r_{200}/r_s \f$ and
-!! \f$ c_{-2}=r_{200}/r_{-2} \f$, where \f$ r_{-2}=(2-\gamma)\,r_s \f$ for
+!> The concentration is converted in rs: \f$ c_{200}=r_{200}/r_{-2} \f$, where \f$ r_{-2}=(2-\gamma)\,r_s \f$ for
 !! the gNFW, see rminus2().
 !>
 !> The parameters of the BCG scale radius and of the baryons
@@ -2864,16 +2866,15 @@ c     number of columns: it must be the expected one
             dlp=-x(k)
           case (19,21)
             cc=x(k)
-            kcc=kc
+            kcc=1
           case (20,22)
             cc=10.d0**x(k)
-            kcc=kc-1
+            kcc=1
          end select
       enddo
 c     concentration: r200 (and gamma) can be in any of the columns
       if (kcc.gt.0) then
-         rr=1.d0
-         if (kcc.eq.21) rr=rminus2(1.d0,vlens(5))
+         rr=rminus2(1.d0,vlens(5))
          if (cc.le.0.d0.or.rr.le.1.d-3) then
             write(*,*) 'ERROR: lensing file, wrong concentration or',
      &         ' gamma at line ',nl
@@ -2942,6 +2943,37 @@ c***********************************************************************
       elseif (kmp.ne.13.and.kmp.ne.14) then
          plen=-Plens(r200,rs)       !RG and BS do not depend on r200,rs
       endif
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MAM
+!> @brief Scale radius rs of M(r) from the c(M) relation of Maccio,
+!! Dutton & van den Bosch (2008) (`nrs=-2`).
+!> @details The relation gives \f$ c_{200}=r_{200}/r_{-2} \f$. The scale
+!! radius is then obtained from \f$ r_{-2} \f$ for the mass model `kmp`, see
+!! rminus2(): for example, \f$ r_s=r_{-2}/(2-\gamma) \f$ for the gNFW.
+!> @param[in] r2x REAL*8, r200 [Mpc]
+!> @param[in] dAx REAL*8, inner slope gamma of the gNFW models
+!> @return rs [Mpc]
+!> @par Example of usage
+!> \code{.f90}
+!>      kmp=10
+!>      h0=70.
+!>      Omegam=0.3
+!>      Olam=0.7
+!>      za=0.
+!>      write(*,*) rscm(2.d0,1.5d0)
+!> \endcode
+      double precision function rscm(r2x,dAx)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      parameter (grav=4.302e-9)
+      include 'paramsoptS.i'
+      hz=h0*dsqrt(Omegam*(1.d0+za)**3+Olam)
+      rm200=100.d0*hz*hz/grav*r2x**3
+      c2x=6.76d0*(rm200/1.d12)**(-0.098d0)
+      rscm=r2x/c2x/dmax1(rminus2(1.d0,dAx),1.d-4)
       return
       end
 
@@ -3093,16 +3125,15 @@ c     fmg is numerically 0/0 too close to x=1
 
 c***********************************************************************
 !> \ingroup MCMC
-!> @brief Logarithm of the prior probability of a point, for flat
-!! (priord()) or Gaussian (priorG()) priors.
+!> @brief Logarithm of the prior probability of a point, as the
+!! product of flat (priord()) and Gaussian (priorG()) priors.
 !> @details It accounts for: limits in log10(M200), log10(c200) if
-!! `kprmas=1` (LogMCPrior); parameters tied to other ones, which
+!! `kprmas=1` (LogMCPrior), where \f$ c_{200}=r_{200}/r_{-2} \f$, see
+!! rminus2(); parameters tied to other ones, which
 !! have no prior of their own; physical viability in DHOST gravity
-!! (dhostcheck()); Jacobians for the variables where the random walk
-!! is not linear. Flat priors in r200 and rs are uniform in the
-!! logarithm if `kLogScl=1` (LogScalePrior), uniform in the
-!! parameters if `kLogScl=0`. Gaussian priors always refer to the
-!! parameters themselves.
+!! (dhostcheck()); Jacobian between the variables of the random walk and
+!! those where the prior is flat (or Gaussian), see priorkind(). It is
+!! also stored in `pjac`.
 !> @param[in] r2x REAL*8, r200 [Mpc]
 !> @param[in] rcx REAL*8, scale radius of N(R) [Mpc]
 !> @param[in] rsx REAL*8, scale radius of M(r) [Mpc]
@@ -3122,6 +3153,7 @@ c***********************************************************************
       implicit integer*4 (i-n)
       parameter (grav=4.302e-9)
       logical tiedrs
+      dimension th(11)
       include 'paramsoptS.i'
 
       tiedrs=(kmfl.eq.1.or.klcdm.eq.1)
@@ -3133,17 +3165,19 @@ c***********************************************************************
 c     limits in log10(M200) and log10(c200)
          h2z=h0**2*((1.d0+za)**3*Omegam+Olam)
          r2p=dlog10(h2z*100.d0/grav*r2x**3)
-         rsp=dlog10(r2x/rsx)
+         rsp=dlog10(r2x/dmax1(rminus2(rsx,dAx),1.d-10))
       endif
       if (tiedrs) rsp=0.5d0*(rslow+rsup)
       if (klfm.eq.1.or.nrc.eq.-2.or.(klcdm.eq.1.and.kfs2.eq.1)) 
      &   rcp=0.5d0*(rclow+rcup)
       if (kaml.eq.1) cbp=0.5d0*(blow+bup)
 
-      if (ipriorGauss.ne.1) then
-         call priord(r2p,rcp,rsp,cbp,tmx,scx,dAx,cb0x,rbx,rjx,xmx,pout)
-      else
-         call priorG(r2p,rcp,rsp,cbp,tmx,scx,dAx,cb0x,rbx,rjx,xmx,pout)
+c     limits of the parameters with flat priors
+      call priord(r2p,rcp,rsp,cbp,tmx,scx,dAx,cb0x,rbx,rjx,xmx,pout)
+c     parameters with Gaussian priors
+      if (ipriorGauss.eq.1.and.pout.gt.-1.d29) then
+         call priorG(r2p,rcp,rsp,cbp,tmx,scx,dAx,cb0x,rbx,rjx,xmx,poug)
+         pout=pout+poug
       endif
 
 c     DHOST: dynamical mass and lensing surface density must be positive
@@ -3162,43 +3196,286 @@ c     gNFW models: only physical values of gamma, if it is free
          return
       endif
 
-c     The random walk is in ln(r200), ln(rs) (see tranmod), equivalent to
-c     flat priors in these variables, or in log(M200), log(c200). If the
-c     prior is defined for r200, rs themselves, add the Jacobian.
-      if (kprmas.ne.1.and.naddlens.eq.0.and.
-     &    (ipriorGauss.eq.1.or.kLogScl.eq.0)) then
-         if (ipar(1).ne.0) pout=pout+dlog(r2x)
-         if (ipar(3).ne.0.and..not.tiedrs) pout=pout+dlog(rsx)
-      endif
+c     Jacobian from the variables of the random walk to those of the prior
+      pjac=0.d0
+      if (pout.lt.-1.d29) return
+      th(1)=r2x
+      th(2)=rcx
+      th(3)=rsx
+      th(4)=cbx
+      th(5)=tmx
+      th(6)=scx
+      th(7)=cb0x
+      th(8)=rjx
+      th(9)=xmx
+      th(10)=dAx
+      th(11)=rbx
+      do i=1,11
+         call priorkind(i,kd)
+         if (kd.ge.0) pjac=pjac+walkjac(i,th(i))
+      enddo
+      pout=pout+pjac
+      return
+      end
 
-c     Gaussian priors are defined in the parameter itself and not in its
-c     log: add the Jacobian for all the parameters where the random walk
-c     (tranmod) is not linear
-      if (ipriorGauss.eq.1) then
-         if (ipar(2).ne.0.and.klfm.ne.1.and.nrc.ne.-2.and.
-     &    .not.(klcdm.eq.1.and.kfs2.eq.1)) pout=pout+dlog(rcx)
-         if (ipar(4).ne.0.and.kaml.ne.1.and.ipriorBeta.ne.1)
-     &    pout=pout+dlog(cbx)
-         if (ipar(7).ne.0.and.ipriorBeta0.ne.1) pout=pout+dlog(cb0x)
-         if (ipar(8).ne.0) pout=pout+dlog(rjx)
-         if (ipar(9).ne.0.and.kxmfile.ne.1) pout=pout+dlog(xmx)
-         if (ipar(11).ne.0) pout=pout+dlog(rbx)
-c     chameleon: walk in 1-exp(-0.1*phi) or log10(phi), and in Q/(1+Q)
-         if (kmody.eq.1.and.ipar(5).ne.0) then
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Jacobian of the last call of evalprior(), to be removed from
+!! -log(P) in the output file.
+!> @details The column -log(P) then refers to the likelihood (times the
+!! Gaussian prior, if any) and not to the variables of the random walk.
+!! With `AcceptAll=1` the Jacobian is kept, since -log(P) gives the weight
+!! of each point.
+!> @param[out] pj REAL*8, log of the Jacobian, 0 if `AcceptAll=1`
+      subroutine outjac(pj)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      include 'paramsoptS.i'
+      pj=pjac
+      if (noPrior.eq.1.and.ipriorGauss.ne.1) pj=0.d0
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Kind of prior of one parameter.
+!> @details It depends on the option `GaussianPrior` (array `kprt`, set by
+!! gausspriors() and setpriors()), and on the parameters which have no
+!! prior of their own, since they are fixed, tied to other ones or read
+!! from the lensing file.
+!> @param[in] i INTEGER*4, 1 r200, 2 rc, 3 rs, 4 beta, 5 A1, 6 A2,
+!!   7 beta2, 8 rjaffe, 9 xmstar, 10 A3, 11 rbeta
+!> @param[out] kd INTEGER*4, 2 Gaussian, -1 flat in the variable of the
+!!   random walk (the log for all the scale parameters, see tranmod()),
+!!   0 flat in the parameter (r200, rs if `LogScalePrior=0`), -2 no
+!!   prior, -3 defined by `LogMCPrior`
+      subroutine priorkind(i,kd)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      include 'paramsoptS.i'
+      kd=-2
+      if (ipar(i).eq.0) return
+      if (i.eq.2.and.(klfm.eq.1.or.nrc.eq.-2.or.
+     &   (klcdm.eq.1.and.kfs2.eq.1))) return
+      if (i.eq.3.and.(kmfl.eq.1.or.klcdm.eq.1)) return
+      if (i.eq.4.and.kaml.eq.1) return
+      if (naddlens.eq.1) then
+         if (i.eq.1.or.i.eq.3) return
+         if (i.eq.9.and.kxmfile.eq.1) return
+         do k=1,nlcol
+            if (i.eq.10.and.klcol(k).eq.5) return
+            if (i.eq.5.and.klcol(k).eq.6) return
+            if (i.eq.6.and.klcol(k).eq.7) return
+         enddo
+      endif
+      if (kprmas.eq.1.and.(i.eq.1.or.i.eq.3)) then
+         kd=-3
+         return
+      endif
+      kd=kprt(i)
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Logarithm of the derivative of a parameter with respect to the
+!! variable of the random walk of tranmod(), where the steps are
+!! symmetric. Constants are not included.
+!> @param[in] i INTEGER*4, index of the parameter, see priorkind()
+!> @param[in] x REAL*8, value of the parameter
+!> @return \f$ \ln|d\theta/dt| \f$
+      double precision function walkjac(i,x)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      logical wlog
+      include 'paramsoptS.i'
+      walkjac=0.d0
+      wlog=.true.
+      if (i.eq.5) then
+         wlog=.false.
+         if (kmody.eq.1.and.kmp.ne.8) then
+c     chameleon: 1-exp(-0.1*phi), or log10(phi)
             if (nhone.gt.0.or.nLogP.eq.1) then
-               pout=pout+0.1d0*tmx
+               walkjac=0.1d0*x
             else
-               pout=pout+dlog(tmx)
+               wlog=.true.
             endif
          endif
-         if ((kmody.eq.1.or.kmp.eq.17).and.ipar(6).ne.0)
-     &    pout=pout+2.0d0*dlog(1.0d0+scx)
-c     Boson star: the walk is in ln(A2), ln(A3)
-         if (kmp.eq.14.and.ipar(6).ne.0.and.scx.gt.0.d0)
-     &    pout=pout+dlog(scx)
-         if (kmp.eq.14.and.ipar(10).ne.0.and.dAx.gt.0.d0)
-     &    pout=pout+dlog(dAx)
+      elseif (i.eq.6) then
+         if (kmp.eq.8.or.kmp.eq.13.or.kmp.eq.18.or.kmp.eq.20) then
+            wlog=.false.
+         elseif (kmody.eq.1.or.kmp.eq.17) then
+c     chameleon: Q/(1+Q)
+            wlog=.false.
+            walkjac=2.d0*dlog(1.d0+x)
+         endif
+      elseif (i.eq.10) then
+         if (kmp.eq.10.or.kmp.eq.13.or.kmp.eq.15.or.kmp.eq.17.or.
+     &       kmp.eq.18.or.kmp.eq.20) wlog=.false.
       endif
+      if (wlog.and.x.gt.0.d0) walkjac=dlog(x)
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Read the option `GaussianPrior`: parameters with Gaussian prior.
+!> @details The option is 0 (or `none`), 1 (or `all`), or a list of names
+!! separated by blanks or commas: r200, rc (or rnu), rs, beta, beta2,
+!! rbeta, rjaffe, xmstar, A1, A2, A3 (or gamma).
+!> @param[in] cols CHARACTER*(*), value of the option
+      subroutine gausspriors(cols)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      character*(*) cols
+      character(len=12) :: anm(18),w
+      dimension ind(18)
+      include 'paramsoptS.i'
+      data anm /'r200','rc','rs','beta','A1','A2','beta2','rjaffe',
+     &   'xmstar','A3','rbeta','rnu','gamma','beta0','1','all','0',
+     &   'none'/
+      data ind /1,2,3,4,5,6,7,8,9,10,11,2,10,7,-1,-1,0,0/
+      do k=1,11
+         kprt(k)=-1
+      enddo
+      kgall=0
+      ipriorGauss=0
+      nw=0
+      nsw=0
+      i=1
+      n=len_trim(cols)
+      do while (i.le.n)
+         if (index(' ,'//char(9)//char(13),cols(i:i)).gt.0) then
+            i=i+1
+            cycle
+         endif
+         j=i
+         do while (j.lt.n)
+            if (index(' ,'//char(9)//char(13),cols(j+1:j+1)).gt.0) exit
+            j=j+1
+         enddo
+         w=cols(i:j)
+         kc=0
+         do k=1,18
+            if (w.eq.anm(k).and.j-i.lt.12) kc=k
+         enddo
+         if (kc.eq.0) then
+            write(*,*) 'ERROR: unknown name in GaussianPrior: ',
+     &         cols(i:j)
+            write(*,*) 'Valid names: ',(trim(anm(k)),' ',k=1,18)
+            stop 'ERROR: unknown name in GaussianPrior'
+         endif
+         nw=nw+1
+         if (ind(kc).le.0) nsw=nsw+1
+         if (ind(kc).gt.0) kprt(ind(kc))=2
+         if (ind(kc).eq.-1) kgall=1
+         if (ind(kc).ne.0) ipriorGauss=1
+         i=j+1
+      enddo
+      if (nsw.gt.0.and.nw.gt.1) stop
+     &   'ERROR: GaussianPrior: give 0, 1 or a list of parameters'
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Set the kind of prior of the parameters, after reading all the
+!! options.
+!> @details The priors are flat in the variables of the random walk (the
+!! logarithm of the scale parameters), but r200 and rs if
+!! `LogScalePrior=0`, and the parameters with Gaussian priors. If
+!! `GaussianPrior=1` they are all the parameters, but beta and beta2 if
+!! `FlatPriorBeta=1`, `FlatPriorBeta0=1`.
+      subroutine setpriors()
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      include 'paramsoptS.i'
+      if (kgall.eq.1) then
+         do k=1,11
+            kprt(k)=2
+         enddo
+         if (ipriorBeta.eq.1) kprt(4)=-1
+         if (ipriorBeta0.eq.1) kprt(7)=-1
+      endif
+      if (kLogScl.eq.0) then
+         if (kprt(1).ne.2) kprt(1)=0
+         if (kprt(3).ne.2) kprt(3)=0
+      endif
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Limits of a parameter, as given in `pars_test.txt`.
+!> @param[in] i INTEGER*4, index of the parameter, see priorkind()
+!> @param[out] a REAL*8, lower limit
+!> @param[out] b REAL*8, upper limit
+      subroutine parlimits(i,a,b)
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      include 'paramsoptS.i'
+      dimension al1(11),bl1(11)
+      al1=(/r2low,rclow,rslow,blow,tmlow,scrlow,cb0low,rjalow,xmalow,
+     &   dA3low,rbetalow/)
+      bl1=(/r2up,rcup,rsup,bup,tmup,scrup,cb0up,rjaup,xmaup,
+     &   dA3up,rbetaup/)
+      a=al1(i)
+      b=bl1(i)
+      return
+      end
+
+c***********************************************************************
+!> \ingroup MCMC
+!> @brief Write on the screen the kind of prior of the free parameters.
+      subroutine writepriors()
+      implicit real*8 (a-h,o-z)
+      implicit integer*4 (i-n)
+      character(len=6) :: anm(11)
+      character(len=40) :: txt
+      include 'paramsoptS.i'
+      data anm /'r200','rc','rs','beta','A1','A2','beta2','rjaffe',
+     &   'xmstar','A3','rbeta'/
+      write(*,*) 'Priors of the free parameters:'
+      do i=1,11
+         call priorkind(i,kd)
+         if (kd.eq.-2) then
+            if (kprt(i).eq.2.and.kgall.eq.0) write(*,'(3x,a6,2x,a)')
+     &       anm(i),'WARNING: not free, no Gaussian prior'
+            cycle
+         endif
+         call parlimits(i,a,b)
+         if (kprt(i).eq.2) then
+            if (b.le.a) then
+               write(*,*) 'ERROR: wrong limits for ',anm(i)
+               stop 'ERROR: Gaussian prior with sigma <= 0'
+            endif
+            txt=' '
+            if (kd.eq.-3) txt='in log10(M200)'
+            if (kd.eq.-3.and.i.eq.3) txt='in log10(c200)'
+            write(*,'(3x,a6,2x,a,g12.5,a,g12.5,1x,a)') anm(i),
+     &       'Gaussian: mean ',0.5d0*(a+b),' sigma ',0.5d0*(b-a),
+     &       trim(txt)
+            cycle
+         endif
+         txt='flat in the log'
+         if (kd.eq.0) txt='flat in the parameter'
+         if (kd.eq.-3) txt='flat in log10(M200)'
+         if (kd.eq.-3.and.i.eq.3) txt='flat in log10(c200)'
+         if (kd.eq.-1) then
+            if (i.eq.5.and.kmody.eq.1.and.kmp.ne.8) then
+               txt='flat in 1-exp(-0.1*A1)'
+               if (nhone.le.0.and.nLogP.ne.1) txt='flat in the log'
+            elseif (i.eq.6.and.(kmody.eq.1.or.kmp.eq.17)) then
+               txt='flat in A2/(1+A2)'
+            elseif (i.eq.5.or.(kmp.ne.14.and.(i.eq.6.or.i.eq.10))) then
+               txt='flat in the parameter'
+               if (kmp.eq.20.or.(i.eq.6.and.(kmp.eq.13.or.kmp.eq.18)))
+     &          txt='flat (the parameter is a log10)'
+            endif
+         endif
+         write(*,'(3x,a6,2x,a)') anm(i),trim(txt)
+      enddo
+      write(*,*) ''
       return
       end
 
@@ -7793,7 +8070,7 @@ c     Ninterp points logarithmically spaced between 0.001 and 20
 c     parameters outside the limits are moved to the closest limit
       if (kprmas.ne.1) then !otherwise limits are in log10 M200, c200
        r200=min(max(r200,r2low),r2up)
-       rs=min(max(rs,rslow),rsup)
+       if (klcdm.ne.1.and.kmfl.ne.1) rs=min(max(rs,rslow),rsup)
       endif
       rc=min(max(rc,rclow),rcup)
       cbe=min(max(cbe,blow),bup)
@@ -7804,6 +8081,8 @@ c     parameters outside the limits are moved to the closest limit
       rbeta=min(max(rbeta,rbetalow),rbetaup)
       rjaf=min(max(rjaf,rjalow),rjaup)
       xmstar=min(max(xmstar,xmalow),xmaup)
+c     rs from c(M) depends on r200 and gamma, inside the limits
+      if (klcdm.eq.1) call tieparams(r200,rc,rs,cbe,dA3)
       if (kaml.eq.1) cbe=rs
       call setscreen()
 
@@ -8282,8 +8561,8 @@ c
       if (klcdm.eq.1) then      ! LCDM c=c(M)
          rm200=100.*hz*hz/grav*r200new**3
          cmean=6.76*(rm200/1.e12)**(-0.098)
-         rsnew=r200new/cmean
-         if (kfs2.eq.1) rcnew = 2 * rsnew
+         rsnew=rscm(r200new,dA3new)
+         if (kfs2.eq.1) rcnew=2.d0*r200new/cmean
       endif
 
       if (klfm.eq.1) then ! LfM (TLM in Mamon et al. 2013)
@@ -8969,7 +9248,7 @@ c     for priors which are linear in r200, rs)
           r200new=dexp(zr2l)
           !To avoid very small, unphysical values when running assumig
           !Gaussian Priors, a lower limit of r200min = 0.1 r200g is set
-          if (ipriorGauss.eq.1 .and. r200new.le.0.1d0*r200g) goto 11
+          if (kprt(1).eq.2 .and. r200new.le.0.1d0*r200g) goto 11
        endif
 
        if (sigma(2).gt.0.0d0) then
@@ -8985,7 +9264,7 @@ c     for priors which are linear in r200, rs)
           rsnew=dexp(zrsl)
           !To avoid very small, unphysical values when running assumig
           !Gaussian Priors, a lower limit of rsmin = 0.05 Mpc is set
-          if (ipriorGauss.eq.1 .and. rsnew.le.0.05d0) goto 13
+          if (kprt(3).eq.2 .and. rsnew.le.0.05d0) goto 13
        endif
 
        if (sigma(4).gt.0.0d0) then
@@ -9120,6 +9399,11 @@ c  ======================OLD ==========================================
 
                     t_low = 1.d0 - dexp(-0.1d0 * tmlow)
                     t_up  = 1.d0 - dexp(-0.1d0 * tmup)
+                    !Gaussian prior: no limits
+                    if (kprt(5).eq.2) then
+                     t_low = 0.d0
+                     t_up = 1.d0
+                    endif
 
                     tmatemp = 1.d0 - dexp(-0.1d0 * tmassnew)
                     tmatemp = min(max(tmatemp, t_low+eps), t_up-eps)
@@ -9173,7 +9457,10 @@ c           if ( tmassnew.le.(0.002d0)) goto 13
          scrnew = r_normal_ab(scrnew, sigma(6), neseed)
         case default
         ! Chameleon 
-            if (scrnew <= 0.0d0) then
+            if (kmody.eq.1.or.kmp.eq.17) then
+            ! chameleon: the walk is in Q/(1+Q) only, see below
+                continue
+            else if (scrnew <= 0.0d0) then
             ! screening radius or coupling may be zero (not negative)
             ! Consider the absolute value
                 scrnew = dabs(r_normal_ab(scrnew, sigma(6), neseed))
@@ -9195,6 +9482,11 @@ c           if ( tmassnew.le.(0.002d0)) goto 13
                 ! --- bounds in scrtemp implied by scrlow/scrup
                 s_low = scrlow / (1.d0 + scrlow)
                 s_up  = scrup  / (1.d0 + scrup)
+                !Gaussian prior: no limits
+                if (kprt(6).eq.2) then
+                 s_low = 0.d0
+                 s_up = 1.d0
+                endif
 
                 ! keep current inside bounds (safety)
                 scrtemp = min(max(scrtemp, s_low+eps), s_up-eps)
@@ -9251,7 +9543,7 @@ c        endif
         rbetanew=dexp(zlrbeta)
         !To avoid very small, unphysical values when running assumig
         !Gaussian Priors, a lower limit of rsmin = 0.01 Mpc is set
-        if (ipriorGauss.eq.1 .and. rbetanew.le.0.01) goto 14
+        if (kprt(11).eq.2 .and. rbetanew.le.0.01) goto 14
        endif  
 
        
@@ -9339,6 +9631,8 @@ C       TEST REFLECTION
            if (kbdt.eq.1) sigma(10)=span(dA3up,dA3low)*0.01d0
            if (kmp.eq.13.or.kmp.eq.20) then
             sigma(10)=((dA3up)-(dA3low))*0.04d0
+            if (kmp.eq.20.and.kbdt.ne.1)
+     &       sigma(10)=(dA3up-dA3low)*0.10d0
            endif
          endif
          
@@ -9407,6 +9701,8 @@ c     limits given in log10(M200) and log10(c200)
           if (kmp.eq.8) sigma(5)=(tmup-tmlow)*dfact !linear walk
           if (kmp.eq.13.or.kmp.eq.20) then
              dfact = 0.01d0
+             if (kmp.eq.20) dfact = 0.08d0
+             if (kmp.eq.20.and.kbdt.eq.1) dfact = 0.04d0
              sigma(5)=((tmup)-(tmlow))*dfact
           endif
           !NOW CHANGE
@@ -9437,6 +9733,8 @@ c     limits given in log10(M200) and log10(c200)
           endif
           if (kmp.eq.13.or.kmp.eq.18.or.kmp.eq.20) then
            dfact = 0.005d0
+           if (kmp.eq.20) dfact = 0.15d0
+           if (kmp.eq.20.and.kbdt.eq.1) dfact = 0.04d0
            sigma(6)=((scrup)-(scrlow)) * dfact 
           else
            sigma(6)=span(scrup,scrlow)* dfact 
@@ -9492,8 +9790,8 @@ c     limits given in log10(M200) and log10(c200)
       end
 c************* prior function for the mcmc run *************************
 !> \ingroup MCMC
-!> @brief Flat prior: 0 if all the parameters are inside the limits
-!! given in `pars_test.txt`, -infinity otherwise.
+!> @brief Flat prior: 0 if all the parameters without Gaussian prior are
+!! inside the limits given in `pars_test.txt`, -infinity otherwise.
 !> @details If the lensing is given as an external chain
 !! (`naddlens=1`) the limits on r200 and rs are not applied.
 !> @param[in] x REAL*8, r200 [Mpc], or log10(M200) if `kprmas=1`
@@ -9521,38 +9819,39 @@ c************* prior function for the mcmc run *************************
         END IF
 
        if(kpro.eq.0) then
-        if (x.lt.1.0d0.or.x.gt.3.9d0) then
+        if (kprt(1).ne.2.and.(x.lt.1.0d0.or.x.gt.3.9d0)) then
           pout=rinf
          return 
         endif
         
-        if(y.lt.0.05.or.y.gt.3.9.or.z.lt.0.05.or.z.gt.3.9) then
+        if((kprt(2).ne.2.and.(y.lt.0.05.or.y.gt.3.9)).or.
+     &     (kprt(3).ne.2.and.(z.lt.0.05.or.z.gt.3.9))) then
          pout=rinf
          return 
         endif
         
-        if (q.lt.0.2.or.q.gt.7.00) then
+        if (kprt(4).ne.2.and.(q.lt.0.2.or.q.gt.7.00)) then
          pout=rinf
          return
         endif 
          
-        if (da.lt.0.001.or.da.gt.3.00) then
+        if (kprt(10).ne.2.and.(da.lt.0.001.or.da.gt.3.00)) then
           pout=rinf
           return
         endif         
          
-        if (b2.lt.0.2.or.b2.gt.7.00) then
+        if (kprt(7).ne.2.and.(b2.lt.0.2.or.b2.gt.7.00)) then
          pout=rinf
          return
         endif
         
         if(kbcg.eq.1.or.kmp.eq.13) then
-         if (rj.lt.0.01.or.rj.gt.1.00) then
+         if (kprt(8).ne.2.and.(rj.lt.0.01.or.rj.gt.1.00)) then
           pout=rinf
           return
          endif
         
-         if (xma.lt.0.1.or.xma.gt.20.00) then
+         if (kprt(9).ne.2.and.(xma.lt.0.1.or.xma.gt.20.00)) then
           pout=rinf
           return
          endif
@@ -9560,20 +9859,20 @@ c************* prior function for the mcmc run *************************
         endif
         
         if (kmp.eq.8) then
-         if (w.gt.12.or.w.lt.-0.6) then
+         if (kprt(5).ne.2.and.(w.gt.12.or.w.lt.-0.6)) then
           pout=rinf
           return
          endif
          
         elseif (kmody.eq.1) then
-         if (w.gt.150.or.w.lt.0.001) then
+         if (kprt(5).ne.2.and.(w.gt.150.or.w.lt.0.001)) then
           
           pout=rinf
           return
          endif
          
          if(nhone.gt.1) then
-          if(s.gt.29.or.s.lt.1e-2) then
+          if(kprt(6).ne.2.and.(s.gt.29.or.s.lt.1e-2)) then
             pout=rinf
             return
           endif
@@ -9585,7 +9884,8 @@ c************* prior function for the mcmc run *************************
        else
 c ======================================================================       
         !R200
-        if (x.lt.r2low.or.x.gt.r2up) then
+        if (kprt(1).ne.2.and.
+     &     (x.lt.r2low.or.x.gt.r2up)) then
          !IF you are already using the lensing as a prior, there is no need 
           !to compute the additional flat prior
           if (naddlens.eq.0) then
@@ -9594,7 +9894,8 @@ c ======================================================================
           endif
         endif
         !rc
-        if(y.lt.rclow.or.y.gt.rcup) then
+        if (kprt(2).ne.2.and.
+     &     (y.lt.rclow.or.y.gt.rcup)) then
          !IF you are already using the lensing as a prior, there is no need 
           !to compute the additional flat prior
            pout=rinf
@@ -9602,7 +9903,8 @@ c ======================================================================
         endif
         
         !rs 
-        if(z.lt.rslow.or.z.gt.rsup) then
+        if (kprt(3).ne.2.and.
+     &     (z.lt.rslow.or.z.gt.rsup)) then
          !IF you are already using the lensing as a prior, there is no need 
           !to compute the additional flat prior
           if (naddlens.eq.0) then
@@ -9613,17 +9915,20 @@ c ======================================================================
         
         
         !Beta 
-        if (q.lt.blow.or.q.gt.bup) then
+        if (kprt(4).ne.2.and.
+     &     (q.lt.blow.or.q.gt.bup)) then
          pout=rinf
          return
         endif
         !beta0
-        if (b2.lt.cb0low.or.b2.gt.cb0up) then
+        if (kprt(7).ne.2.and.
+     &     (b2.lt.cb0low.or.b2.gt.cb0up)) then
          pout=rinf
          return
         endif
         
         !tmass depending on the MG model   
+        if (kprt(5).ne.2) then
         select case(kmp)
          case(9,11,12,15,16,17)
           if (nhone.gt.0.and.nLogP.eq.1) then
@@ -9648,30 +9953,36 @@ c ======================================================================
              return
             endif
         end select
+        endif
           
-        if (rj.lt.rjalow.or.rj.gt.rjaup) then
+        if (kprt(8).ne.2.and.
+     &     (rj.lt.rjalow.or.rj.gt.rjaup)) then
           pout=rinf
           return
         endif
       
-         if (xma.lt.xmalow.or.xma.gt.xmaup) then
+         if (kprt(9).ne.2.and.
+     &     (xma.lt.xmalow.or.xma.gt.xmaup)) then
           !write(*,*) 'here', xm,xmalow,xmaup
           pout=rinf
           return
          endif
          
          
-        if (da.lt.dA3low.or.da.gt.dA3up) then
+        if (kprt(10).ne.2.and.
+     &     (da.lt.dA3low.or.da.gt.dA3up)) then
            pout=rinf
            return 
         endif 
 
-        if (rb.lt.rbetalow.or.rb.gt.rbetaup) then
+        if (kprt(11).ne.2.and.
+     &     (rb.lt.rbetalow.or.rb.gt.rbetaup)) then
            pout=rinf
            return 
         endif 
          
-        if(s.gt.scrup.or.s.lt.scrlow) then
+        if (kprt(6).ne.2.and.
+     &     (s.gt.scrup.or.s.lt.scrlow)) then
            pout=rinf
            return
         endif
@@ -9691,10 +10002,9 @@ c ======================================================================
 
 c =========== GAUSSIAN PRIOR =========================================== 
 !> \ingroup MCMC
-!> @brief Multivariate Gaussian prior on the free parameters.
-!> @details Computes the multivariate Gaussian prior for the set of
-!! input free parameters. It requires the definition of kmp and of
-!! all the bounds in input_pars. For each parameter, the mean is
+!> @brief Gaussian prior on the parameters selected by `GaussianPrior`.
+!> @details Sum of the logarithms of the Gaussians for the free
+!! parameters with `kprt=2`, see gausspriors(). For each one, the mean is
 !! given by 0.5*(xlow +xup) and the std by 0.5*(xup - xlow), so that
 !! the limits are at 1 sigma from the mean.
 !> @param[in] x value of r200 (log10(M200) if kprmas=1)
@@ -9711,190 +10021,37 @@ c =========== GAUSSIAN PRIOR ===========================================
 !> @param[out] pout value of the log probability
 !> @author L. Pizzuti
       subroutine priorG(x,y,z,q,w,s,da,b2,rb,rj,xma,pout) 
-
-
-      USE ieee_arithmetic
       implicit real*8 (a-h,o-z)
       implicit integer*4 (i-n)
       parameter (pig=3.1415926535897932d0)
-      
+      dimension p(11)
       include 'paramsoptS.i'  
-      
-      !handle infinities
-      IF (ieee_support_inf(rinf)) THEN
-         rinf = ieee_value(rinf,  ieee_negative_inf)
-      END IF
-      
-      !compute log prior for r200
-      r2mean = 0.5 * (r2low + r2up)
-      r2sig = 0.5 * (r2up - r2low)
-      
-      if (r2sig.eq.0) then
-       dlogpr2 = 0
-      else
-       dlogpr2 = -0.5 * ((x - r2mean) / r2sig) ** 2
-     &           - dlog(r2sig) - 0.5 * dlog(2.0 * pig)
-      endif
-      
-      !compute log prior for rc
-      rcmean = 0.5 * (rclow + rcup)
-      rcsig = 0.5 * (rcup - rclow)
-      if (rcsig.eq.0) then
-        dlogprc = 0.0d0
-      else
-       dlogprc = -0.5 * ((y - rcmean) / rcsig) ** 2
-     &           - dlog(rcsig) - 0.5 * dlog(2.0 * pig)
-      endif
-      
-      !compute log prior for rs
-           
-      rsmean = 0.5 * (rslow + rsup)
-      rssig = 0.5 * (rsup - rslow)
-      if (rssig.eq.0) then 
-       dlogprs = 0.0
-      else 
-       dlogprs = -0.5 * ((z - rsmean) / rssig) ** 2
-     &           - dlog(rssig) - 0.5 * dlog(2.0 * pig)      
-      endif
-        
-      !IF you are already using the lensing as a prior, there is no need 
-      !to compute the additional flat prior
-      if (naddlens.eq.1) then
-        dlogprs = 0.0d0
-        dlogpr2 = 0.0d0
-      endif
-        
-        
-      !compute log prior for rbeta
-      rbmean = 0.5 * (rbetalow + rbetaup)
-      rbsig = 0.5 * (rbetaup - rbetalow)
 
-      if (rbsig.eq.0) then 
-       dlogprb = 0.0d0
-      else
-       dlogprb = -0.5 * ((rb - rbmean) / rbsig) ** 2
-     &           - dlog(rbsig) - 0.5 * dlog(2.0 * pig) 
-      endif
-
-      !compute log prior for cbe
-      cbmean = 0.5 * (blow + bup)
-      cbsig = 0.5 * (bup - blow)
-      
-      if (cbsig.eq.0) then 
-       dlogpbt = 0.0
-      else 
-       dlogpbt = -0.5 * ((q - cbmean) / cbsig) ** 2
-     &           - dlog(cbsig) - 0.5 * dlog(2.0 * pig)       
-      endif
-      !if requested (1), Beta has still flat priors
-      if (ipriorBeta.eq.1) then
-       dlogpbt = 0.0
-       if (q.lt.blow.or.q.gt.bup) then
-         pout=rinf
-         return
-       endif
-      endif 
-      
-      !compute log prior for cbe2
-      cb2mean = 0.5 * (cb0low + cb0up)
-      cb2sig = 0.5 * (cb0up - cb0low)
-      
-      if (cb2sig.eq.0) then 
-       dlogpb2 = 0.0
-      else       
-       dlogpb2 = -0.5 * ((b2 - cb2mean) / cb2sig) ** 2
-     &           - dlog(cb2sig) - 0.5 * dlog(2.0 * pig)       
-      endif
-      !if requested (1), Beta0 has flat priors 
-      if (ipriorBeta0.eq.1) then 
-        dlogpb2 = 0.0
-        if (b2.lt.cb0low.or.b2.gt.cb0up) then
-         pout=rinf
-         return
-        endif
-      
-      endif 
-      
-      !compute log prior for tmass
-      tmean = 0.5 * (tmlow + tmup)
-      tmsig = 0.5 * (tmup - tmlow)
-
-      if (tmsig.eq.0) then
-       dlogptm = 0.0
-      else  
-       dlogptm = -0.5 * ((w - tmean) / tmsig) ** 2
-     &           - dlog(tmsig) - 0.5 * dlog(2.0 * pig)   
-      
-       if (w.lt.0.0.and.kmp.ne.8.and.kmp.ne.20) then
-       !tmass cannot be negative  
-        pout = rinf
-        return
-       endif  
-      endif
-      
-      !compute log prior for rj (BCG)
-      rjmean = 0.5 * (rjalow + rjaup)
-      rjsig = 0.5 * (rjaup - rjalow)
-      if (rjsig.eq.0) then
-       dlogprj = 0.0
-      else  
-       dlogprj = -0.5 * ((rj - rjmean) / rjsig) ** 2
-     &           - dlog(rjsig) - 0.5 * dlog(2.0 * pig)  
-      endif
-
-      !compute log prior for xmstar (BCG)
-      xmamean = 0.5 * (xmalow + xmaup)
-      xmasig = 0.5 * (xmaup - xmalow)
-      if (xmasig.eq.0) then
-       dlogpxma = 0.0
-      else  
-       dlogpxma = -0.5 * ((xma - xmamean) / xmasig) ** 2
-     &           - dlog(xmasig) - 0.5 * dlog(2.0 * pig) 
-      endif
-      !compute log prior for A3
-      damean = 0.5 * (dA3low + dA3up)
-      dasig = 0.5 * (dA3up - dA3low)
-
-      if (dasig.eq.0) then
-       dlogpda = 0.0
-      else  
-       dlogpda = -0.5 * ((da - damean) / dasig) ** 2
-     &           - dlog(dasig) - 0.5 * dlog(2.0 * pig)
-
-       if (kmp.eq.17) then
-       !avoid unphysical values for gamma as exponent in gNFW models
-        if (da.lt.1e-3.or.da.gt.1.999) then
-         pout = rinf
-         return
-        endif
-       endif
-      endif
-      
-      !compute log prior for screen
-      scmean = 0.5 * (scrlow + scrup)
-      scsig = 0.5 * (scrup - scrlow)
-
-      if (scsig.eq.0) then
-       dlogpsc = 0.0
-      else  
-
-       dlogpsc = -0.5 * ((s - scmean) / scsig) ** 2
-     &           - dlog(scsig) - 0.5 * dlog(2.0 * pig)
-
-       if (s.lt.0.0.and.kmp.ne.8.and.kmp.ne.13.and.kmp.ne.18
-     &     .and.kmp.ne.20) then
-        !screen cannot be negative  
-        pout = rinf
-        return
-       endif 
-      endif
-      pout1 = dlogpr2 + dlogpbt + dlogpb2 + dlogprs + dlogprc 
-      pout2 = dlogpsc + dlogpda + dlogpxma + dlogprj + dlogptm + dlogprb
-      
-      !total log probability
-      pout = pout1+pout2
+      p=(/x,y,z,q,w,s,b2,rj,xma,da,rb/)
+      pout=0.d0
+      do i=1,11
+         if (kprt(i).ne.2) cycle
+         call priorkind(i,kd)
+c     fixed or tied parameters; r200, rs from the lensing file
+         if (kd.eq.-2) then
+            if (ipar(i).eq.0.or.naddlens.eq.0.or.i.le.4) cycle
+         endif
+         call parlimits(i,a,b)
+         sig=0.5d0*(b-a)
+         if (sig.le.0.d0) cycle
+c     A1, A2 can be negative only in some models. The other parameters
+c     are always positive, see tranmod
+         if (p(i).lt.0.d0.and.((i.eq.5.and.kmp.ne.8.and.kmp.ne.20).or.
+     &      (i.eq.6.and.kmp.ne.8.and.kmp.ne.13.and.kmp.ne.18.and.
+     &       kmp.ne.20))) then
+            pout=-1.d30
+            return
+         endif
+         pout=pout-0.5d0*((p(i)-0.5d0*(a+b))/sig)**2
+     &      -dlog(sig)-0.5d0*dlog(2.d0*pig)
+      enddo
       return
-      end 
+      end
        
 c     criteria for acceptance in the MCMC run
 !> \ingroup MCMC

@@ -443,8 +443,16 @@ if mass_string == 'gNFW_CDE':
 derived = set()
 if pars["nrs"] in (-1, -2):     #rs = rc or rs from c(M)
     derived.add(2)
-    if pars["nrs"] == -2 and np.allclose(data[:,1], 2*data[:,2], rtol=1e-3):
-        derived.add(1)          #rc = 2 rs 
+    #r_-2/rs of the mass model, as in the Fortran function rminus2
+    if mass_string in ("gNFW", "mgNFW_GC", "mTotal_GC", "gNFW_CDE"):
+        fm2 = 2.0 - data[:,6]
+    else:
+        fm2 = {"Her": 0.5, "Bur": 1.521, "mBur_GC": 1.521, "mIso_GC": 2**0.5,
+               "mNFW_GC": 1.0/max(eim - 1.0, 1e-4)}.get(mass_string, 1.0)
+    #the values in the file have 5 decimal digits
+    if pars["nrs"] == -2 and np.allclose(data[:,1], 2*fm2*data[:,2],
+                                         rtol=1e-3, atol=3e-5):
+        derived.add(1)          #rc = 2 r_-2
 if pars["nrc"] in (-1, -2):     #rc = rs, or rc fixed externally
     derived.add(1)
 if pars["nbeta"] == -1:         #r_beta = rs in the ML model

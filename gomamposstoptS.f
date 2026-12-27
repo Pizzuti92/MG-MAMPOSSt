@@ -337,6 +337,7 @@ c     Free rbeta for gT or gOM models
 
       !Default: flat priors in log(r200) and log(rs)
       kLogScl = 1
+      call gausspriors('0')
      
       nLogP=0 !Set equal to 0 to explore the phi space using the logarithm
                ! of the parameter. 
@@ -983,11 +984,7 @@ c   ******** now we read the prior type (flat or Gaussian) ************
                 endif
   
             case ('GaussianPrior')
-                read(buffer, *, iostat=ios) ipriorGauss
-                if (ios.eq.-1) then
-                    ios=0
-                    ipriorGauss=0
-                endif
+                call gausspriors(buffer)
             case ('FlatPriorBeta')
                 read(buffer, *, iostat=ios) ipriorBeta
                 if (ios.eq.-1) then
@@ -1025,6 +1022,10 @@ c   ******** now we read the prior type (flat or Gaussian) ************
                     ios=0
                     kLogScl=1
                 endif
+            case ('LogPriors')
+                write(*,*) 'Priors are flat in the log, or Gaussian',
+     &           ' for the parameters given in GaussianPrior'
+                stop 'ERROR: the option LogPriors has been removed'
             case ('LogMCPrior')
                 read(buffer, *, iostat=ios) kprmas
                 if (ios.eq.-1) then
@@ -1264,13 +1265,16 @@ c     rs can be given directly, or by only one concentration
             if (klcol(i).eq.5) nlg=1
          enddo
          if (nlc.gt.1) stop
-     &    'ERROR: lensing_columns: give only one among rs, c200, c_2'
+     &    'ERROR: lensing_columns: give only one among rs, c200'
          do i=1,nlcol
             if (klcol(i).ge.19.and.nlr.eq.0) stop
-     &       'ERROR: lensing_columns: c200, c_2 require r200 or logM200'
-            if (klcol(i).ge.21.and.nlg.eq.0.and.(kmp.eq.10.or.
+     &       'ERROR: lensing_columns: c200 requires r200 or logM200'
+            if (klcol(i).ge.19.and.(kmp.eq.3.or.kmp.eq.5.or.
+     &       kmp.eq.13.or.kmp.eq.14)) stop
+     &       'ERROR: lensing_columns: no c200 for this M(r), use rs'
+            if (klcol(i).ge.19.and.nlg.eq.0.and.(kmp.eq.10.or.
      &       kmp.eq.15.or.kmp.eq.17.or.kmp.eq.18)) stop
-     &       'ERROR: lensing_columns: c_2 requires gamma'
+     &       'ERROR: lensing_columns: c200 requires gamma'
          enddo
          if (kxmfile.eq.1.and.kbcg.eq.0.and.kmp.ne.13.and.kmp.ne.17)
      &    stop 'ERROR: xmstar in the lensing file requires BCG=1'
@@ -1351,45 +1355,59 @@ c************************************************************************
         !TEST LOG PRIOR M2, C2
             h2z=h0**2*((1+za)**3*Omegam+Olam)
             dlogm2t = dlog10(h2z*100/Grav*r200g**3)
-            dlogc2t = dlog10(r200g/rsg)
+            dlogc2t = dlog10(r200g/rminus2(rsg,dA3g))
                 
             r2toput = dlogm2t
             rstoput = dlogc2t
       endif
       
-      if(r2toput.gt.r2up.or.r2toput.lt.r2low) then
+c     kind of prior of each parameter (GaussianPrior). The initial value
+c     must be inside the limits only if the prior is flat
+      call setpriors()
+      if(kprt(1).ne.2.and.
+     &   (r2toput.gt.r2up.or.r2toput.lt.r2low)) then
          Stop('ERROR: GUESS VALUE r200 EXCEEDS PARAMETER LIMITS')
       endif 
-      if(rstoput.gt.rsup.or.rstoput.lt.rslow) then
+      if(kprt(3).ne.2.and.
+     &   (rstoput.gt.rsup.or.rstoput.lt.rslow)) then
          Stop('ERROR: GUESS VALUE rs EXCEEDS PARAMETER LIMITS')
       endif 
-      if(rcg.gt.rcup.or.rcg.lt.rclow) then
+      if(kprt(2).ne.2.and.
+     &   (rcg.gt.rcup.or.rcg.lt.rclow)) then
          Stop('ERROR: GUESS VALUE rc EXCEEDS PARAMETER LIMITS')
       endif 
-      if(cbeg.gt.bup.or.cbeg.lt.blow) then
+      if(kprt(4).ne.2.and.
+     &   (cbeg.gt.bup.or.cbeg.lt.blow)) then
          Stop('ERROR: GUESS VALUE beta EXCEEDS PARAMETER LIMITS')
       endif 
-            if(tmassg.gt.tmup.or.tmassg.lt.tmlow) then
+            if(kprt(5).ne.2.and.
+     &   (tmassg.gt.tmup.or.tmassg.lt.tmlow)) then
          Stop('ERROR: GUESS VALUE A1 EXCEEDS PARAMETER LIMITS')
       endif 
-            if(screeg.gt.scrup.or.screeg.lt.scrlow) then
+            if(kprt(6).ne.2.and.
+     &   (screeg.gt.scrup.or.screeg.lt.scrlow)) then
          Stop('ERROR: GUESS VALUE A2 EXCEEDS PARAMETER LIMITS')
       endif
-      if(dA3g.gt.dA3up.or.dA3g.lt.dA3low) then
+      if(kprt(10).ne.2.and.
+     &   (dA3g.gt.dA3up.or.dA3g.lt.dA3low)) then
          Stop('ERROR: GUESS VALUE A3 EXCEEDS PARAMETER LIMITS')
       endif
       
-      if(cbe0g.lt.cb0low.or.cbe0g.gt.cb0up) then
+      if(kprt(7).ne.2.and.
+     &   (cbe0g.lt.cb0low.or.cbe0g.gt.cb0up)) then
          Stop('ERROR: GUESS VALUE cbe0g EXCEEDS PARAMETER LIMITS')
       endif
       
-      if(rjafg.lt.rjalow.or.rjafg.gt.rjaup) then
+      if(kprt(8).ne.2.and.
+     &   (rjafg.lt.rjalow.or.rjafg.gt.rjaup)) then
          Stop('ERROR: GUESS VALUE rjafg EXCEEDS PARAMETER LIMITS')
       endif
-      if(xmstarg.lt.xmalow.or.xmstarg.gt.xmaup) then
+      if(kprt(9).ne.2.and.
+     &   (xmstarg.lt.xmalow.or.xmstarg.gt.xmaup)) then
          Stop('ERROR: GUESS VALUE xmstarg EXCEEDS PARAMETER LIMITS')
       endif
-      if(rbetag.lt.rbetalow.or.rbetag.gt.rbetaup) then
+      if(kprt(11).ne.2.and.
+     &   (rbetag.lt.rbetalow.or.rbetag.gt.rbetaup)) then
          Stop('ERROR: GUESS VALUE rbetag EXCEEDS PARAMETER LIMITS')
       endif    
 
@@ -1438,7 +1456,7 @@ c***********************************************************************
            if (tmassg.le.0) then
             stop('ERROR: inconsitent negative MG parameter')
            endif
-           if (ipriorGauss.eq.0) then
+           if (kprt(5).ne.2) then
             if (tmlow.le.0) tmlow=1.0e-4
             if (tmup.le.0) tmup=1.0e-4  
            endif
@@ -1801,8 +1819,8 @@ c     using best-fit parameters
 
       v200=10.*hz*r200
 
-      write(*,516) r200,rc,r200/rc,rs,r200/rs,cbe,cbe0,rjaf,
-     & xmstar,tmass,screen
+      write(*,516) r200,rc,r200/rc,rs,
+     & r200/rminus2(rs,dA3),cbe,cbe0,rjaf,xmstar,tmass,screen
  516  format('   r_200    = ',f6.3,
      &       /'   r_tracer = ',f6.3,' (c_tracer= ',f7.2,')'
      &       /'   r_mass   = ',f6.3,' (c_mass=   ',f7.2,')'
